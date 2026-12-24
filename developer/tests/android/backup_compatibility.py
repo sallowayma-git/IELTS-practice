@@ -47,7 +47,9 @@ def transfer_export(adb, path):
     adb.run("create-receiver-provider-folder", "shell", "run-as", TEST_PACKAGE, "mkdir", "-p", DOCUMENTS)
     name = DOCUMENTS + "/file-p303-compatibility"
     for target, value in ((name, payload), (name + ".name", b"P3-03 compatibility.zip")):
-        adb.run("transfer-original-document", "exec-in", "run-as", TEST_PACKAGE,
+        # Shell v2 preserves binary stdin without a PTY and waits for the remote
+        # command/exit status. exec-in can close before the private file exists.
+        adb.run("transfer-original-document", "shell", "-T", "run-as", TEST_PACKAGE,
                 "sh", "-c", "'cat > " + target + "'", input_bytes=value)
     copied = adb.run("readback-transferred-document", "exec-out", "run-as", TEST_PACKAGE, "cat", name, binary=True)
     if copied != payload:

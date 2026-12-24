@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Recheck downloaded P3-03 raw artifacts; requires gh, JDK and Android build-tools 37."""
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from backup_compatibility import EXPORT_BASELINES, verify_export
+from build_info import apk_integrity, sha256
+from create_beta_kit import DEVICE_COUNTS, verified_reports
+from run_device_checks import instrumentation_passed
+from upgrade_support import (baselines, compare_snapshots, database_snapshot,
+                             snapshot_summary, validate_target, write_json)
+
+REPO = "k-undurkhaan-2/EVO-in-Android"
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def gh(*args):
+    return subprocess.check_output(["gh", *args], encoding="utf-8")
+
+
+def snapshot(path):
+    actual = database_snapshot(path)
+    assert actual == read(path / "rows.json"), f"Stored rows differ from SQLite: {path}"
+    for name, digest in read(path / "SHA256SUMS.json").items():
+        assert sha256(path / name) == digest, f"Snapshot bytes changed: {path / name}"
+    return actual
+
+
+def instrument_logs(root, report, names):
+    for name in names:
+        entries = [row for row in report["commands"] if row["name"] == name]
+        assert len(entries) == 1 and entries[0]["passed"]
+        assert instrumentation_passed((root / "logs" / entries[0]["log"]).read_text(encoding="utf-8"), 1)
+
+
+def baseline_archive(path, name):
+    spec = baselines()["baselines"][name]
+    assert read(path / "baseline.json") == dict(spec, baseline=name)
+    archive = path / "original-artifact.zip"
+    assert sha256(archive) == spec["artifact_sha256"]
+    with zipfile.ZipFile(archive) as source:
+        for member, key in (("outputs/apk/debug/app-debug.apk", "apk_sha256"),
+                            ("outputs/apk/androidTest/debug/app-debug-androidTest.apk", "test_apk_sha256")):
+            assert hashlib.sha256(source.read(member)).hexdigest() == spec[key]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--artifacts", type=Path, required=True, help="gh run download directory with artifact-name subdirectories")
+    parser.add_argument("--run", type=int, required=True)
+    parser.add_argument("--source", required=True, help="Exact full candidate source commit")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    root = args.artifacts
+    run = json.loads(gh("run", "view", str(args.run), "--repo", REPO, "--json", "status,conclusion,headSha,attempt,event,jobs,url"))
+    assert (run["headSha"], run["status"], run["conclusion"], run["event"]) == (args.source, "completed", "success", "workflow_dispatch")
+    expected_jobs = {"build", "beta", "backup-compatibility (26)", "backup-compatibility (37.0)"}
+    expected_jobs |= {f"upgrade ({api}, {name})" for api in ("26", "37.0") for name in baselines()["baselines"]}
+    expected_jobs |= {"device (" + key.split("/")[0].removeprefix("android-device-").replace("-", ", ", 1) + ")" for key in DEVICE_COUNTS}
+    assert len(run["jobs"]) == len(expected_jobs) and {job["name"] for job in run["jobs"]} == expected_jobs
+    assert all(job["conclusion"] == "success" for job in run["jobs"])
+    build, kit = root / "android-build", root / "android-beta-kit"
+    metadata = read(build / "reports/build-info.json")
+    assert metadata == read(kit / "build-info.json")
+    assert metadata["source_commit"] == args.source and metadata["ci_run"] == run["url"]
+    assert metadata["run_attempt"] == str(run["attempt"])
+    assert (metadata["version_name"], metadata["version_code"]) == ("0.2.0-beta.5", 6)
+    app = build / "outputs/apk/debug/app-debug.apk"
+    test = build / "outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+    validate_target(app, metadata, 5, test)
+    assert all(metadata[key] == value for key, value in apk_integrity(app).items())
+    assert sha256(kit / "IELTS-EVO-0.2.0-beta.5.apk") == sha256(app)
+    entries = []
+    for line in (kit / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        digest, name = line.split("  ", 1)
+        assert (kit / name).resolve().parent == kit.resolve() and sha256(kit / name) == digest
+        entries.append(name)
+    assert len(entries) == len(set(entries)) and set(entries) | {"SHA256SUMS"} == {p.name for p in kit.iterdir()}
+    validation = verified_reports(root, root, metadata, root)
+    assert validation == read(kit / "validation.json")
+    totals = dict.fromkeys(("tests", "failures", "errors", "skipped"), 0)
+    for path in (build / "test-results/testDebugUnitTest").glob("TEST-*.xml"):
+        suite = ET.parse(path).getroot()
+        for key in totals:
+            totals[key] += int(suite.get(key, 0))
+    assert totals == {"tests": 39, "failures": 0, "errors": 0, "skipped": 0}
+    lint = ET.parse(build / "reports/lint-results-debug.xml").getroot()
+    lint_counts = {name: sum(issue.get("severity") in levels for issue in lint.findall("issue"))
+                   for name, levels in (("errors", ("Error", "Fatal")), ("warnings", ("Warning",)))}
+    assert lint_counts["errors"] == 0
+    device_tests, interruptions = 0, []
+    for path in root.rglob("device-report.json"):
+        report = read(path)
+        for check in report["checks"]:
+            if "expected_tests" in check:
+                assert instrumentation_passed((path.parent / (check["name"] + ".txt")).read_text(encoding="utf-8"), check["expected_tests"])
+                device_tests += check["expected_tests"]
+            if check.get("intentionally_interrupted"):
+                assert check["junit_pass"] is False and check["process_stopped"]
+                interruptions.append({"api": report["device"]["sdk"], "checkpoint": check["checkpoint_observed"], "passed": True})
+    assert device_tests == sum(DEVICE_COUNTS.values()) and len(interruptions) == 6
+    upgraded, forwards, reverse = [], [], []
+    for path in sorted(root.rglob("upgrade-report.json")):
+        report, folder = read(path), path.parent
+        name, api = report["baseline"], report["device"]["sdk"]
+        baseline_archive(folder.parent / "baseline", name)
+        states = {label: snapshot(folder / label) for label in ("before", "after", "restart", "roundtrip-export-source", "roundtrip-empty", "roundtrip-restored", "roundtrip-restart", "after-ui")}
+        assert compare_snapshots(states["before"], states["after"]) == report["comparison"]
+        assert compare_snapshots(states["before"], states["restart"]) == report["restart_comparison"]
+        for label in ("roundtrip-export-source", "roundtrip-restored", "roundtrip-restart"):
+            compare_snapshots(states["after"], states[label])
+        assert not any(table["rows"] for table in states["roundtrip-empty"]["tables"].values())
+        assert states["roundtrip-empty"]["preferences_sha256"] == states["after"]["preferences_sha256"]
+        archive = folder / "upgraded-export.zip"
+        assert verify_export(archive, states["roundtrip-export-source"], metadata) == report["roundtrip_export"]
+        for label in ("roundtrip-restored", "roundtrip-restart"):
+            verify_export(archive, states[label], metadata)
+        instrument_logs(folder, report, ("seed-in-original-app", "verify-repositories", "verify-restart", "export-upgraded-data", "replace-upgraded-data", "restore-upgraded-export", "restart-upgraded-restore", "reopen-in-ui"))
+        upgraded.append({"baseline": name, "api": api, "passed": True, "backup_sha256": sha256(archive), "tables": snapshot_summary(states["after"])["tables"]})
+        if name in EXPORT_BASELINES:
+            source = snapshot(folder / "original-export-source")
+            restored = snapshot(folder / "restored-original-backup")
+            restarted = snapshot(folder / "restored-original-backup-restart")
+            archive = folder / "original-export.zip"
+            expected = dict(source, preferences_sha256=states["after-ui"]["preferences_sha256"])
+            compare_snapshots(expected, restored)
+            compare_snapshots(expected, restarted)
+            for state in (source, restored, restarted):
+                verify_export(archive, state, report["baseline_build"])
+            instrument_logs(folder, report, ("export-in-original-app", "restore-original-export", "restart-original-restore"))
+            forwards.append({"source": name, "target": "p3-beta5", "api": api, "passed": True, "backup_sha256": sha256(archive)})
+    for path in sorted(root.rglob("backup-compatibility-report.json")):
+        report, folder = read(path), path.parent
+        baseline_archive(folder.parent.parent / "baseline", "p3-beta4")
+        source_dir = folder.parent / "source"
+        source = snapshot(source_dir / "database")
+        before = snapshot(folder / "before")
+        archive = source_dir / "candidate-export.zip"
+        compare_snapshots(before, snapshot(folder / "cancelled"))
+        assert before["tables"] != source["tables"] and before["preferences_sha256"] != source["preferences_sha256"]
+        for state in (source, snapshot(folder / "restored"), snapshot(folder / "restart")):
+            verify_export(archive, state, metadata)
+        expected = dict(source, preferences_sha256=before["preferences_sha256"])
+        compare_snapshots(expected, snapshot(folder / "restored"))
+        compare_snapshots(expected, snapshot(folder / "restart"))
+        transferred = [row for row in report["commands"] if row["name"] == "readback-transferred-document"]
+        assert len(transferred) == 1 and (folder / "logs" / transferred[0]["log"]).read_bytes() == archive.read_bytes()
+        instrument_logs(source_dir, read(source_dir / "source-report.json"), ("export-in-candidate",))
+        instrument_logs(folder, report, ("seed-in-original-receiver",))
+        reverse.append({"source": "p3-beta5", "target": "p3-beta4", "api": report["device"]["sdk"], "passed": True, "backup_sha256": sha256(archive)})
+    artifacts = json.loads(gh("api", f"repos/{REPO}/actions/runs/{args.run}/artifacts?per_page=100"))["artifacts"]
+    for artifact in artifacts:
+        assert not artifact["expired"]
+        assert (datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))).total_seconds() >= 90 * 86400
+    result = {"passed": True, "recorded_at": datetime.now(timezone.utc).isoformat(), "build": metadata,
+              "trusted_run": run["url"], "jobs": [{key: job[key] for key in ("name", "conclusion", "url")} for job in run["jobs"]],
+              "jvm": totals, "lint": lint_counts, "device_executions": device_tests, "devices": validation["devices"],
+              "process_interruptions": interruptions, "upgrade_roundtrips": upgraded,
+              "forward_file_compatibility": forwards, "reverse_file_compatibility": reverse,
+              "kit_entries_verified": len(entries), "original_baselines": baselines()["baselines"],
+              "artifacts": [{key: artifact[key] for key in ("name", "id", "digest", "size_in_bytes", "created_at", "expires_at")} for artifact in artifacts],
+              "scope": "Review submission only; physical stable-artifact and integrated acceptance remain separate."}
+    write_json(args.output, result)
+    print(json.dumps({"passed": True, "output": str(args.output), "device_executions": device_tests,
+                      "upgrades": len(upgraded), "forward_files": len(forwards), "reverse_files": len(reverse)}))
+
+
+if __name__ == "__main__":
+    main()
