@@ -48,6 +48,14 @@ internal fun selectBackupDocument(device: UiDevice, name: BySelector, rotateBefo
     val root = By.text("EVO backup tests")
     if (!device.hasObject(root)) click(By.desc(Pattern.compile("Show roots|Open navigation drawer", Pattern.CASE_INSENSITIVE)))
     click(root)
+    // At 200% font size, a grid tile's filename can fall below the landscape
+    // viewport. Use the picker's list control so selection targets a visible
+    // filename after rotation instead of depending on a clipped grid label.
+    val listView = By.desc("List view")
+    if (device.wait(Until.hasObject(listView), 2_000)) {
+        click(listView)
+        check(device.wait(Until.hasObject(By.desc("Grid view")), 5_000)) { "Document picker did not enter list view" }
+    }
     check(device.wait(Until.hasObject(name), 10_000)) { "Backup directory did not load: $name" }
     if (rotateBeforeSelection) {
         // Rotate an observed directory, then reacquire its document after the
