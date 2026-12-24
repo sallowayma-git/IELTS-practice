@@ -19,6 +19,7 @@ class OriginalBackupRestoreTest {
     private fun sourceVersion(): String = when (InstrumentationRegistry.getArguments().getString("upgradeBaseline")) {
         "p3-beta3" -> "0.2.0-beta.3（4）"
         "p3-beta4" -> "0.2.0-beta.4（5）"
+        "p3-beta5" -> "0.2.0-beta.5（6）"
         else -> error("An original export-capable baseline must be selected")
     }
     private fun waitFor(tag: String) = compose.waitUntil(20_000) {

@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       verify_beta:
-        description: Verify original distributed APK upgrades and package the internal beta
+        description: Verify the complete current candidate before physical stable acceptance
+        type: boolean
+        default: false
+      verify_stable:
+        description: Verify and package the stable APK with matching physical evidence
         type: boolean
         default: false
 
@@ -80,6 +84,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-tablet-kit
+          retention-days: 90
           path: apps/android/app/build/tablet-kit/
       - name: Upload APKs and build reports
         if: always()
@@ -97,6 +102,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-room-schema
+          retention-days: 90
           path: apps/android/app/schemas/
 
   device:
@@ -182,7 +188,7 @@ jobs:
             emulator.log
 
   upgrade:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -190,7 +196,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4]
+        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -247,7 +253,7 @@ jobs:
             emulator.log
 
   backup-compatibility:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -255,6 +261,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
+        receiver: [p3-beta4, p3-beta5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -271,15 +278,17 @@ jobs:
         with:
           name: android-build
           path: build-artifacts
-      - name: Fetch independently accepted original beta.4
+      - name: Fetch the independently accepted original receiver
         env:
           GH_TOKEN: ${{ github.token }}
+          RECEIVER: ${{ matrix.receiver }}
         run: |
           sdkmanager 'build-tools;37.0.0' platform-tools
-          python developer/tests/android/download_upgrade_baseline.py --baseline p3-beta4 --output baseline
+          python developer/tests/android/download_upgrade_baseline.py --baseline "$RECEIVER" --output baseline
       - name: Export candidate and restore in a fresh original application
         env:
           API: ${{ matrix.api }}
+          RECEIVER: ${{ matrix.receiver }}
         run: |
           sudo chmod a+rw /dev/kvm
           sdkmanager "system-images;android-$API;default;x86_64" emulator
@@ -300,11 +309,11 @@ jobs:
           adb -s emulator-5554 emu kill
           wait "$emulator_pid" || true
           start_emulator receiver
-          python developer/tests/android/run_backup_compatibility_checks.py restore --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --baseline-apk baseline/app-debug.apk --baseline-test-apk baseline/app-debug-androidTest.apk --source compatibility-evidence/source --output compatibility-evidence/receiver
+          python developer/tests/android/run_backup_compatibility_checks.py restore --serial emulator-5554 --receiver-baseline "$RECEIVER" --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --baseline-apk baseline/app-debug.apk --baseline-test-apk baseline/app-debug-androidTest.apk --source compatibility-evidence/source --output compatibility-evidence/receiver
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-backup-compatibility-${{ matrix.api }}
+          name: android-backup-compatibility-${{ matrix.api }}-${{ matrix.receiver }}
           retention-days: 90
           path: |
             compatibility-evidence/
@@ -312,8 +321,8 @@ jobs:
             baseline/original-artifact.zip
             *-emulator.log
 
-  beta:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
+  package:
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_beta || inputs.verify_stable)
     needs: [build, device, upgrade, backup-compatibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -346,11 +355,17 @@ jobs:
         with:
           pattern: android-backup-compatibility-*
           path: compatibility-artifacts
-      - name: Package validated internal beta
+      - name: Package the exact validated internal APK
+        env:
+          CHANNEL: ${{ inputs.verify_stable && 'stable' || 'beta' }}
         run: |
-          python developer/tests/android/create_beta_kit.py --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --compatibility-reports compatibility-artifacts --output android-beta-kit --expected-version-name 0.2.0-beta.5 --expected-version-code 6 --release-notes developer/tests/android/reports/p3-03/RELEASE_NOTES.md --upgrade-guide developer/tests/android/reports/p3-03/UPGRADE.md
+          extra=()
+          if [[ "$CHANNEL" == stable ]]; then
+            extra+=(--physical-report developer/tests/android/reports/p3-04/physical/verification.json)
+          fi
+          python developer/tests/android/create_beta_kit.py --channel "$CHANNEL" "${extra[@]}" --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --compatibility-reports compatibility-artifacts --output android-release-kit --expected-version-name 0.2.0 --expected-version-code 7 --release-notes developer/tests/android/reports/p3-04/RELEASE_NOTES.md --upgrade-guide developer/tests/android/reports/p3-04/UPGRADE.md
       - uses: actions/upload-artifact@v4
         with:
-          name: android-beta-kit
+          name: ${{ inputs.verify_stable && 'android-stable-kit' || 'android-beta-kit' }}
           retention-days: 90
-          path: android-beta-kit/
+          path: android-release-kit/

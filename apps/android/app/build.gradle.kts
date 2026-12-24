@@ -13,12 +13,12 @@ android {
         applicationId = "org.ielts.evo.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
+        versionCode = 7
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-beta.5" }
+        debug { applicationIdSuffix = ".debug" }
         release { isMinifyEnabled = false }
     }
     compileOptions {

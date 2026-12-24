@@ -2,6 +2,7 @@ import argparse
 from contextlib import closing
 import copy
 import json
+from itertools import product
 from pathlib import Path
 import shutil
 import sqlite3
@@ -17,7 +18,7 @@ import download_upgrade_baseline
 import run_upgrade_checks
 import upgrade_support as upgrade
 import verify_physical_upgrade_ui
-from backup_compatibility import EXPORT_BASELINES, TABLE_CATEGORIES
+from backup_compatibility import EXPORT_BASELINES, RESTORE_BASELINES, TABLE_CATEGORIES
 
 SCHEMAS = Path(__file__).resolve().parents[3] / "apps/android/app/schemas/org.ielts.evo.android.data.EvoDatabase"
 
@@ -38,7 +39,7 @@ def exported(producer, snapshot=None):
 
 def reverse_reports(root, metadata):
     root.mkdir()
-    for api in ("26", "37"):
+    for api, receiver in product(("26", "37"), RESTORE_BASELINES):
         source = exported(metadata)
         before = summary()
         before["tables"]["attempts"]["rows"] = 2
@@ -46,8 +47,8 @@ def reverse_reports(root, metadata):
         expected = dict(source["database"], preferences_sha256=before["preferences_sha256"])
         restored = dict(source, database=expected)
         report = {"passed": True, "device_kind": "emulator", "device": {"sdk": api},
-                  "direction": "candidate-to-p3-beta4", "receiver_baseline": "p3-beta4", "source_build": metadata,
-                  "receiver_build": upgrade.baselines()["baselines"]["p3-beta4"], "source_export": source,
+                  "direction": "candidate-to-" + receiver, "receiver_baseline": receiver, "source_build": metadata,
+                  "receiver_build": upgrade.baselines()["baselines"][receiver], "source_export": source,
                   "source_report": {"passed": True, "device": {"sdk": api}, "build": metadata, "export": source,
                                     "commands": [{"name": name, "passed": True} for name in ("initial-package", "export-in-candidate")]},
                   "commands": [{"name": name, "passed": True} for name in
@@ -57,7 +58,7 @@ def reverse_reports(root, metadata):
                   "restore_comparison": {"passed": True, "before": expected, "after": expected},
                   "restart_comparison": {"passed": True, "before": expected, "after": expected},
                   "restored_export": restored, "restart_export": restored}
-        directory = root / api
+        directory = root / (api + "-" + receiver)
         directory.mkdir()
         (directory / "backup-compatibility-report.json").write_text(json.dumps(report), encoding="utf-8")
 
@@ -303,7 +304,7 @@ class UpgradeTests(unittest.TestCase):
         p205 = upgrades / "26-p2-05" / "upgrade-report.json"
         original_p205 = p205.read_text()
         p205.unlink()
-        with self.assertRaisesRegex(ValueError, "12 passing"):
+        with self.assertRaisesRegex(ValueError, "14 passing"):
             create_beta_kit.verified_reports(upgrades, devices, metadata)
         p205.write_text(original_p205)
         for profile in ("physical-tablet", "physical-tablet-large-font"):
@@ -323,8 +324,8 @@ class UpgradeTests(unittest.TestCase):
         metadata = {"version_name": "0.2.0-beta.5", "version_code": 6, "source_commit": "c" * 40}
         directory = self.root / "compatibility"
         reverse_reports(directory, metadata)
-        self.assertEqual(2, len(create_beta_kit.verified_compatibility(directory, metadata)))
-        path = directory / "26/backup-compatibility-report.json"
+        self.assertEqual(4, len(create_beta_kit.verified_compatibility(directory, metadata)))
+        path = directory / "26-p3-beta4/backup-compatibility-report.json"
         original = path.read_text(encoding="utf-8")
         for field in ("source_report", "cancel_comparison", "restore_comparison", "restart_comparison", "restored_export", "restart_export"):
             report = json.loads(original)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package a trusted beta only after every required device and upgrade report passes."""
+"""Package the tested internal candidate or stable APK after its required evidence passes."""
 import argparse
 import json
 import re
@@ -7,8 +7,8 @@ from pathlib import Path
 import shutil
 
 from build_info import apk_integrity, sha256
-from backup_compatibility import EXPORT_BASELINES, TABLE_CATEGORIES
-from upgrade_support import PACKAGE, baselines, validate_target, write_json
+from backup_compatibility import EXPORT_BASELINES, RESTORE_BASELINES, TABLE_CATEGORIES
+from upgrade_support import PACKAGE, ROOM_IDENTITIES, baselines, validate_target, write_json
 
 DEVICE_COUNTS = {
     "android-device-26-baseline/phone": 76,
@@ -42,13 +42,15 @@ def verified_compatibility(root, metadata):
     for path in Path(root).rglob("backup-compatibility-report.json") if root is not None else []:
         report = json.loads(path.read_text(encoding="utf-8"))
         api = report.get("device", {}).get("sdk")
+        receiver = report.get("receiver_baseline")
+        key = (api, receiver)
         source = report.get("source_report", {})
         exported = report.get("source_export", {})
         archive_evidence(exported, metadata)
-        if (api not in ("26", "37") or api in reports or not report.get("passed") or
-                report.get("device_kind") != "emulator" or report.get("direction") != "candidate-to-p3-beta4" or
-                report.get("source_build") != metadata or report.get("receiver_baseline") != "p3-beta4" or
-                report.get("receiver_build") != baselines()["baselines"]["p3-beta4"] or
+        if (api not in ("26", "37") or receiver not in RESTORE_BASELINES or key in reports or not report.get("passed") or
+                report.get("device_kind") != "emulator" or report.get("direction") != "candidate-to-" + str(receiver) or
+                report.get("source_build") != metadata or
+                report.get("receiver_build") != baselines()["baselines"].get(receiver) or
                 not source.get("passed") or source.get("build") != metadata or
                 source.get("device", {}).get("sdk") != api or source.get("export") != exported or
                 report.get("transferred_archive_sha256") != exported["archive_sha256"]):
@@ -68,16 +70,17 @@ def verified_compatibility(root, metadata):
                 restored.get("before") != expected or restored.get("after") != expected or
                 restarted.get("before") != expected or restarted.get("after") != expected):
             raise ValueError("Reverse compatibility must preserve cancelled data, restored columns and local preferences after restart")
-        for key in ("restored_export", "restart_export"):
-            actual = report.get(key, {})
+        for export_key in ("restored_export", "restart_export"):
+            actual = report.get(export_key, {})
             archive_evidence(actual, metadata)
             if actual != dict(exported, database=expected):
                 raise ValueError("Reverse compatibility archive/database association differs")
-        reports[api] = report
-    if set(reports) != {"26", "37"}:
-        raise ValueError("Both API 26/37 original beta.4 reverse compatibility reports are required")
-    return [{"api": api, "direction": "candidate-to-p3-beta4", "passed": True,
-             "archive_sha256": reports[api]["source_export"]["archive_sha256"]} for api in sorted(reports)]
+        reports[key] = report
+    if set(reports) != {(api, receiver) for api in ("26", "37") for receiver in RESTORE_BASELINES}:
+        raise ValueError("Both API 26/37 original beta.4/beta.5 reverse compatibility reports are required")
+    return [{"api": api, "direction": "candidate-to-" + receiver, "passed": True,
+             "archive_sha256": reports[(api, receiver)]["source_export"]["archive_sha256"]}
+            for api, receiver in sorted(reports)]
 
 
 def verified_reports(upgrade_root, device_root, metadata, compatibility_root=None):
@@ -157,8 +160,64 @@ def verified_reports(upgrade_root, device_root, metadata, compatibility_root=Non
             "run_attempt": metadata["run_attempt"], "device_executions": sum(devices.values()), "devices": devices,
             "upgrade_paths": [{"api": api, "baseline": name, "passed": True} for api, name in sorted(upgrades)],
             "backup_compatibility": compatibility,
-            "physical_upgrade": "outside P3-03 scope; verify the stable artifact separately",
+            "physical_upgrade": "pending physical verification; this candidate is not the stable distribution",
             "integration_acceptance": "pending separately authorized merge and main verification"}
+
+
+PHYSICAL_CHECKS = {
+    "export_matches_stopped_database", "export_preserved_every_column_and_preferences",
+    "preserving_candidate_update", "candidate_update_restart", "preview_source_and_four_backup_local_counts",
+    "preview_both_orientations", "cancel_after_confirmation_preserved_every_column_and_preferences",
+    "confirmed_same_source_restore", "restore_preserved_every_column_and_preferences",
+    "restore_restart_preserved_every_column_and_preferences",
+    *{f"{orientation}-{category}-reopened" for orientation in ("portrait", "landscape")
+      for category in ("draft", "history", "annotations")},
+}
+PHYSICAL_COMPARISONS = {"export", "upgrade", "upgrade_restart", "cancel", "restore", "restore_restart"}
+
+
+def verified_physical(path, metadata):
+    """Bind sanitized physical evidence to APK bytes, including documentation-only rebuilds."""
+    if path is None or not Path(path).is_file():
+        raise ValueError("Stable distribution requires a passing physical evidence file")
+    report = json.loads(Path(path).read_text(encoding="utf-8"))
+    build, baseline = report.get("build", {}), report.get("baseline", {})
+    identity = ("apk_sha256", "package", "version_name", "version_code", "certificate_sha256", "reading_pack_sha256")
+    if (report.get("passed") is not True or report.get("device_kind") != "physical" or
+            report.get("model") != "HONOR ELN-W09" or report.get("api") != "33" or
+            any(build.get(key) != metadata.get(key) or metadata.get(key) is None for key in identity) or
+            not re.fullmatch(r"[0-9a-f]{40}", build.get("source_commit", "")) or
+            not re.fullmatch(r"https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/\d+", build.get("ci_run", "")) or
+            baseline.get("package") != PACKAGE or baseline.get("certificate_sha256") != metadata["certificate_sha256"] or
+            not isinstance(baseline.get("version_code"), int) or not 0 < baseline["version_code"] < metadata["version_code"] or
+            not re.fullmatch(r"[0-9a-f]{64}", baseline.get("apk_sha256", ""))):
+        raise ValueError("Physical evidence does not identify the exact stable APK and preserving upgrade")
+    original = [value for value in baselines()["baselines"].values()
+                if value["apk_sha256"] == baseline["apk_sha256"]]
+    if len(original) != 1 or any(baseline.get(key) != original[0][key]
+                                 for key in ("source_commit", "version_name", "version_code")):
+        raise ValueError("Physical baseline must identify a pinned independently accepted original APK")
+    before = report.get("stopped_baseline", {})
+    tables = before.get("tables", {})
+    if (before.get("room_version") != 2 or before.get("room_identity_hash") != ROOM_IDENTITIES[2] or
+            set(tables) != set(TABLE_CATEGORIES) or
+            not re.fullmatch(r"[0-9a-f]{64}", before.get("preferences_sha256", "")) or
+            any(not isinstance(value.get("rows"), int) or value["rows"] < 1 or
+                not re.fullmatch(r"[0-9a-f]{64}", value.get("sha256", "")) for value in tables.values())):
+        raise ValueError("Physical evidence requires populated four-table snapshots and local preferences")
+    backup = report.get("backup", {})
+    archive_evidence(backup, baseline)
+    if backup["database"] != before:
+        raise ValueError("Physical backup differs from the stopped baseline")
+    comparisons, checks = report.get("comparisons", {}), report.get("checks", {})
+    if (set(comparisons) != PHYSICAL_COMPARISONS or set(checks) != PHYSICAL_CHECKS or
+            any(value is not True for value in checks.values()) or
+            any(value.get("passed") is not True or value.get("before") != before or value.get("after") != before
+                for value in comparisons.values())):
+        raise ValueError("Physical upgrade, cancellation, restore, restart or orientation evidence is incomplete")
+    return {"passed": True, "report_sha256": sha256(path), "apk_sha256": metadata["apk_sha256"],
+            "model": report["model"], "api": report["api"], "checks": len(checks),
+            "tested_source": build["source_commit"], "tested_ci_run": build["ci_run"]}
 
 
 def main():
@@ -169,17 +228,22 @@ def main():
     parser.add_argument("--expected-version-code", type=int, required=True)
     parser.add_argument("--release-notes", type=Path, required=True)
     parser.add_argument("--upgrade-guide", type=Path, required=True)
+    parser.add_argument("--channel", choices=("beta", "stable"), default="beta")
+    parser.add_argument("--physical-report", type=Path)
     args = parser.parse_args()
     metadata = json.loads(args.build_info.read_text(encoding="utf-8"))
     validate_target(args.apk, metadata, max(value["version_code"] for value in baselines()["baselines"].values()))
     if metadata["version_name"] != args.expected_version_name or metadata["version_code"] != args.expected_version_code:
-        raise ValueError("This kit must identify the explicitly approved beta version")
+        raise ValueError("This kit must identify the explicitly approved version")
     if not args.release_notes.is_file() or not args.upgrade_guide.is_file():
         raise ValueError("Current release notes and upgrade guide are required")
     integrity = apk_integrity(args.apk)
     if any(metadata.get(key) != value for key, value in integrity.items()):
         raise ValueError("Packaged asset evidence differs from build metadata")
     validation = verified_reports(args.upgrade_reports, args.device_reports, metadata, args.compatibility_reports)
+    validation["channel"] = args.channel
+    if args.channel == "stable":
+        validation["physical_upgrade"] = verified_physical(args.physical_report, metadata)
     args.output.mkdir(parents=True, exist_ok=False)
     scripts = Path(__file__).resolve().parent
     shutil.copyfile(args.apk, args.output / f"IELTS-EVO-{metadata['version_name']}.apk")
@@ -189,9 +253,11 @@ def main():
         shutil.copyfile(scripts / name, args.output / name)
     shutil.copyfile(args.release_notes, args.output / "RELEASE_NOTES.md")
     shutil.copyfile(args.upgrade_guide, args.output / "UPGRADE.md")
+    if args.channel == "stable":
+        shutil.copyfile(args.physical_report, args.output / "physical-verification.json")
     write_json(args.output / "validation.json", validation)
     (args.output / "README.md").write_text(
-        "# IELTS EVO internal reading beta\n\n"
+        f"# IELTS EVO internal reading {'stable release' if args.channel == 'stable' else 'validation candidate'}\n\n"
         f"Version: {metadata['version_name']} ({metadata['version_code']})\n\n"
         f"Tested source: `{metadata['source_commit']}`\n\nCI: {metadata['ci_run']}\n\n"
         "Read RELEASE_NOTES.md and UPGRADE.md before updating. Verify SHA256SUMS. "
@@ -199,12 +265,14 @@ def main():
         "The application APK is the exact tested APK; it is not rebuilt during packaging.\n\n"
         f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions, "
         f"{len(validation['upgrade_paths'])} real APK upgrade paths and {len(validation['backup_compatibility'])} reverse compatibility paths. "
-        "Physical-device and main integration acceptance are recorded separately. "
+        + ("The included physical evidence is bound to this exact application APK. " if args.channel == "stable" else
+         "Physical-device verification is pending; this candidate is not the stable distribution. ") +
+        "Main integration acceptance requires a separately authorized merge and fresh verification. "
         "The included run_device_checks.py is a Python dependency; never run its clearing tests on a physical device.\n\n"
         "Actions artifacts are retained for 90 days. Keep a local copy for later verification. "
         "No private signing key or instrumentation APK is included.\n", encoding="utf-8")
     (args.output / "SHA256SUMS").write_text("".join(f"{sha256(path)}  {path.name}\n" for path in sorted(args.output.iterdir())), encoding="utf-8")
-    print("Packaged verified beta: " + str(args.output))
+    print("Packaged verified " + args.channel + ": " + str(args.output))
 
 
 if __name__ == "__main__":

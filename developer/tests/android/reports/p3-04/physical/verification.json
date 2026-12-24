@@ -1,0 +1,463 @@
+{
+  "passed": true,
+  "recorded_at": "2026-12-24T14:43:17.828122+00:00",
+  "device_kind": "physical",
+  "model": "HONOR ELN-W09",
+  "api": "33",
+  "build": {
+    "source_commit": "2f21e9653c2661da967667d10ac6bc9ca5c4afa9",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 7,
+    "version_name": "0.2.0",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51603537899",
+    "run_attempt": "1",
+    "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+    "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "baseline": {
+    "source_commit": "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 5,
+    "version_name": "0.2.0-beta.4",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561434956",
+    "run_attempt": "1",
+    "apk_sha256": "6265478a0666fac1d8dcaa05619c7116703f409b2746cae317aab4e3316eebe6",
+    "test_apk_sha256": "9c388550f81ea7d770bd6b56c5115c705398881c6a35198799e6244728e27f0d",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "stopped_baseline": {
+    "room_version": 2,
+    "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+    "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+    "tables": {
+      "drafts": {
+        "rows": 4,
+        "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+      },
+      "attempts": {
+        "rows": 5,
+        "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+      },
+      "annotation_versions": {
+        "rows": 1,
+        "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+      },
+      "annotations": {
+        "rows": 2,
+        "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+      }
+    }
+  },
+  "backup": {
+    "passed": true,
+    "archive_sha256": "9a3a6e7abab40d7ea1847160129a109836b59be94f8b60e0e08305f4dc638ec4",
+    "payload_sha256": "a368651caf26e138727f83289232b97da26677e7939d74a869870e2817a87981",
+    "manifest": {
+      "format": "evo-learning-backup",
+      "formatVersion": 1,
+      "exportedAt": "2026-12-24T14:28:32.436830Z",
+      "applicationId": "org.ielts.evo.android.debug",
+      "versionName": "0.2.0-beta.4",
+      "versionCode": 5,
+      "databaseVersion": 2,
+      "counts": {
+        "drafts": 4,
+        "attempts": 5,
+        "annotationVersions": 1,
+        "annotations": 2
+      },
+      "payloadSha256": "a368651caf26e138727f83289232b97da26677e7939d74a869870e2817a87981"
+    },
+    "database": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+      "tables": {
+        "drafts": {
+          "rows": 4,
+          "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+        },
+        "attempts": {
+          "rows": 5,
+          "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "export": {
+      "passed": true,
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      },
+      "after": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      }
+    },
+    "upgrade": {
+      "passed": true,
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      },
+      "after": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      }
+    },
+    "upgrade_restart": {
+      "passed": true,
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      },
+      "after": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      }
+    },
+    "cancel": {
+      "passed": true,
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      },
+      "after": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      }
+    },
+    "restore": {
+      "passed": true,
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      },
+      "after": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      }
+    },
+    "restore_restart": {
+      "passed": true,
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      },
+      "after": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+        "tables": {
+          "drafts": {
+            "rows": 4,
+            "sha256": "18562a3eadebdc987fd05811de48d125cc2681a23a9d478113a464b3c69fb434"
+          },
+          "attempts": {
+            "rows": 5,
+            "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+          },
+          "annotation_versions": {
+            "rows": 1,
+            "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+          }
+        }
+      }
+    }
+  },
+  "checks": {
+    "cancel_after_confirmation_preserved_every_column_and_preferences": true,
+    "candidate_update_restart": true,
+    "confirmed_same_source_restore": true,
+    "export_matches_stopped_database": true,
+    "export_preserved_every_column_and_preferences": true,
+    "landscape-annotations-reopened": true,
+    "landscape-draft-reopened": true,
+    "landscape-history-reopened": true,
+    "portrait-annotations-reopened": true,
+    "portrait-draft-reopened": true,
+    "portrait-history-reopened": true,
+    "preserving_candidate_update": true,
+    "preview_both_orientations": true,
+    "preview_source_and_four_backup_local_counts": true,
+    "restore_preserved_every_column_and_preferences": true,
+    "restore_restart_preserved_every_column_and_preferences": true
+  },
+  "preview_observations": [
+    {
+      "orientation": "portrait",
+      "passed": true,
+      "source": "0.2.0-beta.4 (5)",
+      "counts": {
+        "drafts": 4,
+        "attempts": 5,
+        "annotations": 2,
+        "annotationVersions": 1
+      }
+    },
+    {
+      "orientation": "landscape",
+      "passed": true,
+      "source": "0.2.0-beta.4 (5)",
+      "counts": {
+        "drafts": 4,
+        "attempts": 5,
+        "annotations": 2,
+        "annotationVersions": 1
+      }
+    }
+  ],
+  "ui_after_exact_comparisons": true,
+  "privacy": "Raw databases, WAL/SHM, preference files, backup ZIP, device identifier, UI trees and screenshots remain local in ignored artifacts. This report contains only provenance, counts and digests.",
+  "ui_note": "All six complete data comparisons precede opening drafts. Later UI navigation may advance draft timers and scroll state; immutable history, annotations, draft identity, answers, marks and appearance remain preserved."
+}

@@ -1,10 +1,11 @@
-# Android reading preview
+# Android internal stable reading
 
-The current internal beta candidate is **0.2.0-beta.4 (version code 5)**. Its package ID and
-authorized preview certificate remain unchanged. See the [P3-02 release notes](../../developer/tests/android/reports/p3-02/RELEASE_NOTES.md)
-and [upgrade and recovery procedure](../../developer/tests/android/reports/p3-02/UPGRADE.md).
-The [P3-02 review report](../../developer/tests/android/reports/p3-02/README.md)
-links the exact tested beta kit, automated matrix and sanitized HONOR evidence.
+The current internal stable distribution is **0.2.0 (version code 7)**. It
+retains the Debug channel, package ID and authorized preview certificate.
+See the [P3-04 release notes](../../developer/tests/android/reports/p3-04/RELEASE_NOTES.md),
+[installation instructions](../../developer/tests/android/reports/p3-04/UPGRADE.md)
+and [validation report](../../developer/tests/android/reports/p3-04/README.md).
+Only a complete `android-stable-kit` has passed the exact-APK physical packaging gate.
 
 Settings supports unencrypted learning-data backup export through the system document picker.
 The versioned ZIP retains drafts, immutable history, annotations and frozen content versions;
