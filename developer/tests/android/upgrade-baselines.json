@@ -1,6 +1,17 @@
 {
   "repository": "k-undurkhaan-2/EVO-in-Android",
   "baselines": {
+    "p3-beta4": {
+      "source_commit": "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+      "run_id": 51561434956,
+      "artifact_id": 17756199757,
+      "artifact_sha256": "8d36680c701a03496c4a01660b4002be3b2f5b3e759ab8f2e853a3eca6969cad",
+      "apk_sha256": "6265478a0666fac1d8dcaa05619c7116703f409b2746cae317aab4e3316eebe6",
+      "test_apk_sha256": "9c388550f81ea7d770bd6b56c5115c705398881c6a35198799e6244728e27f0d",
+      "version_code": 5,
+      "version_name": "0.2.0-beta.4",
+      "room_version": 2
+    },
     "p3-beta3": {
       "source_commit": "a92578db8b0e08837a47dfac03530e51031d6139",
       "run_id": 51350284600,

@@ -14,7 +14,7 @@ class UpgradeVerificationTest {
     @Test fun persistedRecordsRemainReadable() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         val baseline = InstrumentationRegistry.getArguments().getString("upgradeBaseline")
-        require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3"))
+        require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3", "p3-beta4"))
         assertEquals(2, app.database.openHelper.readableDatabase.version)
         val session = app.repository.openDraft("p2-high-235")
         assertEquals(listOf("Siberian polecat"), session.draft.answers["q1"])

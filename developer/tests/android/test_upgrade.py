@@ -17,8 +17,49 @@ import download_upgrade_baseline
 import run_upgrade_checks
 import upgrade_support as upgrade
 import verify_physical_upgrade_ui
+from backup_compatibility import EXPORT_BASELINES, TABLE_CATEGORIES
 
 SCHEMAS = Path(__file__).resolve().parents[3] / "apps/android/app/schemas/org.ielts.evo.android.data.EvoDatabase"
+
+
+def summary():
+    return {"room_version": 2, "room_identity_hash": upgrade.ROOM_IDENTITIES[2], "preferences_sha256": "c" * 64,
+            "tables": {table: {"rows": 1, "sha256": "d" * 64} for table in TABLE_CATEGORIES}}
+
+
+def exported(producer, snapshot=None):
+    snapshot = snapshot or summary()
+    return {"passed": True, "archive_sha256": "a" * 64, "payload_sha256": "b" * 64, "database": snapshot,
+            "manifest": {"applicationId": upgrade.PACKAGE, "versionName": producer["version_name"],
+                         "versionCode": producer["version_code"], "format": "evo-learning-backup", "formatVersion": 1,
+                         "databaseVersion": 2, "payloadSha256": "b" * 64,
+                         "counts": {category: snapshot["tables"][table]["rows"] for table, category in TABLE_CATEGORIES.items()}}}
+
+
+def reverse_reports(root, metadata):
+    root.mkdir()
+    for api in ("26", "37"):
+        source = exported(metadata)
+        before = summary()
+        before["tables"]["attempts"]["rows"] = 2
+        before["preferences_sha256"] = "e" * 64
+        expected = dict(source["database"], preferences_sha256=before["preferences_sha256"])
+        restored = dict(source, database=expected)
+        report = {"passed": True, "device_kind": "emulator", "device": {"sdk": api},
+                  "direction": "candidate-to-p3-beta4", "receiver_baseline": "p3-beta4", "source_build": metadata,
+                  "receiver_build": upgrade.baselines()["baselines"]["p3-beta4"], "source_export": source,
+                  "source_report": {"passed": True, "device": {"sdk": api}, "build": metadata, "export": source,
+                                    "commands": [{"name": name, "passed": True} for name in ("initial-package", "export-in-candidate")]},
+                  "commands": [{"name": name, "passed": True} for name in
+                               ("initial-package", "seed-in-original-receiver", "readback-transferred-document")],
+                  "transferred_archive_sha256": source["archive_sha256"], "before": before,
+                  "cancel_comparison": {"passed": True, "before": before, "after": before},
+                  "restore_comparison": {"passed": True, "before": expected, "after": expected},
+                  "restart_comparison": {"passed": True, "before": expected, "after": expected},
+                  "restored_export": restored, "restart_export": restored}
+        directory = root / api
+        directory.mkdir()
+        (directory / "backup-compatibility-report.json").write_text(json.dumps(report), encoding="utf-8")
 
 
 class UpgradeTests(unittest.TestCase):
@@ -199,22 +240,31 @@ class UpgradeTests(unittest.TestCase):
             create_beta_kit.verified_reports(self.root, self.root, {})
 
     def test_beta_package_requires_physical_size_profiles_with_completed_tests(self):
-        metadata = {"source_commit": "a" * 40, "ci_run": "https://github.com/example/run/1", "run_attempt": "1"}
+        metadata = {"source_commit": "a" * 40, "ci_run": "https://github.com/example/run/1", "run_attempt": "1",
+                    "version_name": "0.2.0-beta.5", "version_code": 6}
         upgrades, devices = self.root / "upgrades", self.root / "devices"
         for api in ("26", "37"):
-            for baseline in ("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3"):
+            for baseline in upgrade.baselines()["baselines"]:
                 directory = upgrades / f"{api}-{baseline}"
                 directory.mkdir(parents=True)
                 report = {"device": {"sdk": api}, "baseline": baseline, "passed": True,
                           "device_kind": "emulator", "target_build": metadata,
                           "baseline_build": upgrade.baselines()["baselines"][baseline],
-                          "comparison": {"passed": True}, "restart_comparison": {"passed": True},
+                          "comparison": {"passed": True, "after": summary()}, "restart_comparison": {"passed": True},
+                          "roundtrip_export": exported(metadata),
+                          "roundtrip_empty": dict(summary(), tables={table: {"rows": 0} for table in TABLE_CATEGORIES}),
+                          "roundtrip_comparison": {"passed": True, "before": summary(), "after": summary()},
+                          "roundtrip_restart": {"passed": True, "before": summary(), "after": summary()},
                           "commands": [{"name": name, "passed": True} for name in
-                                       ("seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui")]}
-                if baseline == "p3-beta3":
+                                       ("seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui",
+                                        "export-upgraded-data", "replace-upgraded-data", "restore-upgraded-export", "restart-upgraded-restore")]}
+                if baseline in EXPORT_BASELINES:
                     report["commands"] += [{"name": name, "passed": True} for name in
-                                           ("export-in-original-beta3", "restore-original-beta3-export", "restart-original-beta3-restore")]
-                    report["original_backup_restart"] = {"passed": True}
+                                           ("export-in-original-app", "restore-original-export", "restart-original-restore")]
+                    report["original_export"] = exported(report["baseline_build"])
+                    report["original_backup_payload"] = exported(report["baseline_build"])
+                    report["original_backup_comparison"] = {"passed": True, "before": summary(), "after": summary()}
+                    report["original_backup_restart"] = {"passed": True, "before": summary(), "after": summary()}
                 (directory / "upgrade-report.json").write_text(json.dumps(report))
         for name, count in create_beta_kit.DEVICE_COUNTS.items():
             directory = devices / name
@@ -231,13 +281,14 @@ class UpgradeTests(unittest.TestCase):
                 "passed": True, "device_kind": "emulator", "build": metadata,
                 "checks": checks,
             }))
-        self.assertEqual(215, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        reverse_reports(self.root / "compatibility", metadata)
+        self.assertEqual(219, create_beta_kit.verified_reports(upgrades, devices, metadata, self.root / "compatibility")["device_executions"])
         original_export = upgrades / "26-p3-beta3" / "upgrade-report.json"
         original_text = original_export.read_text()
         incomplete = json.loads(original_text)
         del incomplete["original_backup_restart"]
         original_export.write_text(json.dumps(incomplete))
-        with self.assertRaisesRegex(ValueError, "Original beta.3"):
+        with self.assertRaisesRegex(ValueError, "Original backup"):
             create_beta_kit.verified_reports(upgrades, devices, metadata)
         original_export.write_text(original_text)
         process_path = devices / "android-device-26-baseline/phone/device-report.json"
@@ -252,14 +303,14 @@ class UpgradeTests(unittest.TestCase):
         p205 = upgrades / "26-p2-05" / "upgrade-report.json"
         original_p205 = p205.read_text()
         p205.unlink()
-        with self.assertRaisesRegex(ValueError, "ten passing"):
+        with self.assertRaisesRegex(ValueError, "12 passing"):
             create_beta_kit.verified_reports(upgrades, devices, metadata)
         p205.write_text(original_p205)
         for profile in ("physical-tablet", "physical-tablet-large-font"):
             path = devices / f"android-device-37.0-{profile}/adaptation/device-report.json"
             original = path.read_text()
             path.unlink()
-            with self.assertRaisesRegex(ValueError, "complete 215-execution"):
+            with self.assertRaisesRegex(ValueError, "complete 219-execution"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             incomplete = json.loads(original)
             incomplete["checks"][0]["completed_tests"] -= 1
@@ -267,6 +318,35 @@ class UpgradeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "skipped or mismatched"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             path.write_text(original)
+
+    def test_reverse_gate_rejects_missing_or_rewritten_source_and_restored_evidence(self):
+        metadata = {"version_name": "0.2.0-beta.5", "version_code": 6, "source_commit": "c" * 40}
+        directory = self.root / "compatibility"
+        reverse_reports(directory, metadata)
+        self.assertEqual(2, len(create_beta_kit.verified_compatibility(directory, metadata)))
+        path = directory / "26/backup-compatibility-report.json"
+        original = path.read_text(encoding="utf-8")
+        for field in ("source_report", "cancel_comparison", "restore_comparison", "restart_comparison", "restored_export", "restart_export"):
+            report = json.loads(original)
+            del report[field]
+            path.write_text(json.dumps(report), encoding="utf-8")
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                create_beta_kit.verified_compatibility(directory, metadata)
+        for field, value in (("transferred_archive_sha256", "wrong"), ("source_build", {}),
+                             ("receiver_build", {}), ("receiver_baseline", "p3-beta3"), ("passed", False)):
+            report = json.loads(original)
+            report[field] = value
+            path.write_text(json.dumps(report), encoding="utf-8")
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                create_beta_kit.verified_compatibility(directory, metadata)
+        report = json.loads(original)
+        report["restart_comparison"]["after"]["tables"]["drafts"]["sha256"] = "changed"
+        path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            create_beta_kit.verified_compatibility(directory, metadata)
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, "Both API"):
+            create_beta_kit.verified_compatibility(directory, metadata)
 
     def test_physical_upgrade_accepts_only_a_verified_explicit_baseline_pair(self):
         apk, info = self.root / "baseline.apk", self.root / "baseline.json"

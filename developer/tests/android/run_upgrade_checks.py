@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from backup_compatibility import EXPORT_BASELINES, read_export, verify_export
 from upgrade_support import (Adb, baselines, compare_snapshots, snapshot_summary, validate_baseline,
                              validate_target, write_json)
 
@@ -28,10 +29,14 @@ def execute(args):
         adb.run("install-baseline", "install", "-t", args.baseline_apk.resolve(), timeout=120)
         adb.run("install-baseline-tests", "install", "-t", args.baseline_test_apk.resolve(), timeout=120)
         adb.installed(spec["apk_sha256"])
-        if args.baseline == "p3-beta3":
-            # Execute the distributed beta.3 APK and its distributed test APK.
-            # Its real CreateDocument export remains in the provider across -r.
-            adb.instrument("export-in-original-beta3", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", args.baseline)
+        original_source = None
+        if args.baseline in EXPORT_BASELINES:
+            adb.instrument("export-in-original-app", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", args.baseline)
+            adb.stop()
+            original_source = adb.snapshot(args.output / "original-export-source")
+            original_archive = args.output / "original-export.zip"
+            read_export(adb, original_archive)
+            report["original_export"] = verify_export(original_archive, original_source, spec)
             # The original export test leaves its own synthetic fixture in the
             # app. Reset only that disposable app before the independent upgrade
             # seed; the separate DocumentsProvider package retains the exported ZIP.
@@ -53,10 +58,32 @@ def execute(args):
         method = "org.ielts.evo.android.UpgradeVerificationTest#persistedRecordsRemainReadable"
         adb.instrument("verify-repositories", method, args.baseline)
         adb.stop()
-        report["comparison"] = compare_snapshots(before, adb.snapshot(args.output / "after"))
+        upgraded = adb.snapshot(args.output / "after")
+        report["comparison"] = compare_snapshots(before, upgraded)
         adb.instrument("verify-restart", method, args.baseline)
         adb.stop()
         report["restart_comparison"] = compare_snapshots(before, adb.snapshot(args.output / "restart"))
+        roundtrip = "org.ielts.evo.android.UpgradeBackupTest#"
+        adb.instrument("export-upgraded-data", roundtrip + "exportUpgradedData", args.baseline)
+        adb.stop()
+        exported = adb.snapshot(args.output / "roundtrip-export-source")
+        compare_snapshots(upgraded, exported)
+        archive = args.output / "upgraded-export.zip"
+        archive.write_bytes(adb.run("read-upgraded-export", "exec-out", "run-as", "org.ielts.evo.android.debug",
+                                    "cat", "files/upgrade-roundtrip.zip", binary=True))
+        report["roundtrip_export"] = verify_export(archive, exported, metadata)
+        adb.instrument("replace-upgraded-data", roundtrip + "replaceWithEmpty", args.baseline)
+        adb.stop()
+        empty = adb.snapshot(args.output / "roundtrip-empty")
+        if any(table["rows"] for table in empty["tables"].values()) or empty["preferences_sha256"] != upgraded["preferences_sha256"]:
+            raise ValueError("Roundtrip must first replace all learning data and preserve preferences")
+        report["roundtrip_empty"] = snapshot_summary(empty)
+        adb.instrument("restore-upgraded-export", roundtrip + "restoreExport", args.baseline)
+        adb.stop()
+        report["roundtrip_comparison"] = compare_snapshots(upgraded, adb.snapshot(args.output / "roundtrip-restored"))
+        adb.instrument("restart-upgraded-restore", method, args.baseline)
+        adb.stop()
+        report["roundtrip_restart"] = compare_snapshots(upgraded, adb.snapshot(args.output / "roundtrip-restart"))
         adb.instrument("reopen-in-ui", "org.ielts.evo.android.UpgradeUiTest#reopenPreservedDraftHistoryAndAnnotations", args.baseline)
         adb.run("screenshots", "pull", "/sdcard/Android/data/org.ielts.evo.android.debug/files/screenshots", args.output, timeout=60)
         adb.stop()
@@ -67,11 +94,14 @@ def execute(args):
             if final["tables"][table] != report_snapshot_table(before, table, final):
                 raise ValueError("UI reopening changed immutable upgrade evidence: " + table)
         report["after_ui"] = snapshot_summary(final)
-        if args.baseline == "p3-beta3":
-            adb.instrument("restore-original-beta3-export", "org.ielts.evo.android.OriginalBackupRestoreTest#previewAndRestoreOriginalExport", args.baseline)
+        if args.baseline in EXPORT_BASELINES:
+            adb.instrument("restore-original-export", "org.ielts.evo.android.OriginalBackupRestoreTest#previewAndRestoreOriginalExport", args.baseline)
             adb.stop()
             restored = adb.snapshot(args.output / "restored-original-backup")
-            adb.instrument("restart-original-beta3-restore", "org.ielts.evo.android.OriginalBackupRestoreTest#verifyRestoredAfterRestart", args.baseline)
+            expected = dict(original_source, preferences_sha256=final["preferences_sha256"])
+            report["original_backup_comparison"] = compare_snapshots(expected, restored)
+            report["original_backup_payload"] = verify_export(original_archive, restored, spec)
+            adb.instrument("restart-original-restore", "org.ielts.evo.android.OriginalBackupRestoreTest#verifyRestoredAfterRestart", args.baseline)
             adb.stop()
             report["original_backup_restart"] = compare_snapshots(restored, adb.snapshot(args.output / "restored-original-backup-restart"))
         report["passed"] = True

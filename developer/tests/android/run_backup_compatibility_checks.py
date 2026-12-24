@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Export in the candidate, then restore unchanged bytes in a fresh original beta.4."""
+import argparse
+import json
+from pathlib import Path
+import re
+import time
+
+from backup_compatibility import read_export, transfer_export, verify_export
+from upgrade_support import (Adb, PACKAGE, baselines, compare_snapshots, database_snapshot,
+                             snapshot_summary, validate_baseline, validate_target, write_json)
+from verify_physical_upgrade_ui import Ui
+
+
+class Picker:
+    def __init__(self, adb):
+        self.adb, self.ui = adb, Ui(adb)
+
+    def find(self, predicate, optional=False):
+        for _ in range(3 if optional else 12):
+            nodes = [node for node in self.ui.tree().iter("node")
+                     if re.fullmatch(r".*documentsui", node.get("package", "")) and predicate(node)]
+            if len(nodes) > 1:
+                raise ValueError("Document picker target is ambiguous")
+            if nodes:
+                self.ui.bounds(nodes[0])
+                return nodes[0]
+            time.sleep(1)
+        if not optional:
+            raise ValueError("Required system document picker control was not observed")
+
+    def click(self, node):
+        x1, y1, x2, y2 = self.ui.bounds(node)
+        self.adb.run("picker-tap-observed-node", "shell", "input", "tap", (x1+x2)//2, (y1+y2)//2)
+
+    def select(self):
+        # Reopening DocumentsUI can expose the same provider name in its toolbar
+        # and breadcrumb. Only the navigation drawer's title is a root choice.
+        root_entry = lambda node: (node.get("text") == "EVO backup tests" and
+                                   node.get("resource-id") == "android:id/title")
+        root = self.find(root_entry, optional=True)
+        if root is None:
+            self.click(self.find(lambda node: node.get("content-desc", "").lower() in
+                                 ("show roots", "open navigation drawer")))
+            root = self.find(root_entry)
+        self.click(root)
+        list_view = self.find(lambda node: node.get("content-desc") == "List view", optional=True)
+        if list_view is not None:
+            self.click(list_view)
+            self.find(lambda node: node.get("content-desc") == "Grid view")
+        self.click(self.find(lambda node: node.get("text") == "P3-03 compatibility.zip"))
+
+
+def fresh_install(adb, apk, test_apk, expected_hash):
+    if adb.run("initial-package", "shell", "pm", "path", PACKAGE, missing=True):
+        raise ValueError("Use a fresh emulator with no application installed; downgrade is forbidden")
+    adb.run("install-app", "install", "-t", apk.resolve(), timeout=120)
+    adb.run("install-original-tests", "install", "-t", test_apk.resolve(), timeout=120)
+    return adb.installed(expected_hash)
+
+
+def export_candidate(args, adb, report):
+    metadata = json.loads(args.build_info.read_text(encoding="utf-8"))
+    validate_target(args.apk, metadata, max(spec["version_code"] for spec in baselines()["baselines"].values()), args.test_apk)
+    report["build"] = metadata
+    report["installed"] = fresh_install(adb, args.apk, args.test_apk, metadata["apk_sha256"])
+    adb.instrument("export-in-candidate", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", "p3-beta4")
+    adb.stop()
+    source = adb.snapshot(args.output / "database")
+    archive = args.output / "candidate-export.zip"
+    read_export(adb, archive)
+    report["export"] = verify_export(archive, source, metadata)
+
+
+def restore_original(args, adb, report):
+    source_report = json.loads((args.source / "source-report.json").read_text(encoding="utf-8"))
+    source = database_snapshot(args.source / "database")
+    metadata = json.loads(args.build_info.read_text(encoding="utf-8"))
+    validate_target(args.apk, metadata, 5, args.test_apk)
+    if (not source_report.get("passed") or source_report.get("build") != metadata or
+            source_report.get("device", {}).get("sdk") != report["device"]["sdk"] or
+            not source_report.get("commands") or not all(row["passed"] for row in source_report["commands"])):
+        raise ValueError("Candidate export evidence is failed or belongs to another build/API")
+    archive = args.source / "candidate-export.zip"
+    export = verify_export(archive, source, metadata)
+    if source_report["export"] != export:
+        raise ValueError("Original export evidence or archive changed after collection")
+    spec = validate_baseline("p3-beta4", args.baseline_apk, args.baseline_test_apk)
+    report.update(source_build=metadata, receiver_baseline="p3-beta4", receiver_build=spec,
+                  direction="candidate-to-p3-beta4", source_report=source_report, source_export=export)
+    report["installed_receiver"] = fresh_install(adb, args.baseline_apk, args.baseline_test_apk, spec["apk_sha256"])
+    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android.ProcessPersistenceTest#seed", "p3-beta4")
+    report["transferred_archive_sha256"] = transfer_export(adb, archive)
+    ui = Ui(adb)
+    adb.launch()
+    ui.click("设置")
+    ui.click("深色", scroll=True)
+    ui.tree()  # A fresh hierarchy after the preference action has settled.
+    adb.stop()
+    before = adb.snapshot(args.output / "before")
+    if (before["tables"] == source["tables"] or before["preferences_sha256"] is None or
+            before["preferences_sha256"] == source["preferences_sha256"]):
+        raise ValueError("Receiver must have different learning data and local appearance preferences")
+    report["before"] = snapshot_summary(before)
+
+    def preview():
+        adb.launch()
+        ui.click("设置")
+        ui.click("选择备份并恢复", scroll=True)
+        Picker(adb).select()
+        ui.expect("备份预览")
+        ui.expect(f"来源版本：{metadata['version_name']}（{metadata['version_code']}）")
+        ui.expect("兼容：备份格式 1 · 数据库 2")
+        for label, counts in (("备份中", export["manifest"]["counts"]),
+                              ("本机当前", {"drafts": len(before["tables"]["drafts"]["rows"]),
+                                          "attempts": len(before["tables"]["attempts"]["rows"]),
+                                          "annotations": len(before["tables"]["annotations"]["rows"]),
+                                          "annotationVersions": len(before["tables"]["annotation_versions"]["rows"])})):
+            ui.expect(f"{label}：{counts['drafts']} 份草稿、{counts['attempts']} 条历史、"
+                      f"{counts['annotations']} 条批注、{counts['annotationVersions']} 个文章版本")
+        ui.click("恢复此备份", scroll=True)
+        ui.expect("确认完整覆盖学习数据？")
+
+    preview()
+    adb.screenshot("original-beta4-confirmation")
+    ui.click("返回核对")
+    ui.click("取消恢复", scroll=True)
+    ui.expect("已取消恢复")
+    adb.stop()
+    report["cancel_comparison"] = compare_snapshots(before, adb.snapshot(args.output / "cancelled"))
+    preview()
+    ui.click("确认覆盖并恢复")
+    ui.expect("学习数据已完整恢复")
+    adb.screenshot("original-beta4-restored")
+    adb.stop()
+    restored = adb.snapshot(args.output / "restored")
+    expected = dict(source, preferences_sha256=before["preferences_sha256"])
+    report["restore_comparison"] = compare_snapshots(expected, restored)
+    report["restored_export"] = verify_export(archive, restored, metadata)
+    adb.launch()
+    ui.expect("今天，读懂一篇。")
+    adb.stop()
+    restarted = adb.snapshot(args.output / "restart")
+    report["restart_comparison"] = compare_snapshots(restored, restarted)
+    report["restart_export"] = verify_export(archive, restarted, metadata)
+
+
+def execute(args):
+    if not args.serial.startswith("emulator-"):
+        raise ValueError("Backup compatibility requires an explicitly selected disposable emulator")
+    args.output.mkdir(parents=True, exist_ok=False)
+    adb = Adb(args.serial, args.output / "logs", args.adb)
+    report = {"device_kind": "emulator", "stage": args.stage, "passed": False, "commands": adb.commands}
+    try:
+        report["device"] = adb.identify("emulator")
+        if report["device"]["sdk"] not in ("26", "37"):
+            raise ValueError("Compatibility acceptance requires API 26 or API 37")
+        if args.stage == "export":
+            export_candidate(args, adb, report)
+        else:
+            restore_original(args, adb, report)
+        report["passed"] = True
+    except Exception as error:
+        report["error"] = f"{type(error).__name__}: {error}"
+        try:
+            adb.screenshot("failure")
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            adb.run("logcat", "logcat", "-d", "-t", "1500")
+        except Exception as error:
+            report["passed"] = False
+            report["diagnostic_error"] = str(error)
+        name = "source-report.json" if args.stage == "export" else "backup-compatibility-report.json"
+        write_json(args.output / name, report)
+    if not report["passed"]:
+        raise RuntimeError("Compatibility verification or diagnostics failed")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="stage", required=True)
+    for name in ("export", "restore"):
+        stage = subparsers.add_parser(name)
+        stage.add_argument("--serial", required=True)
+        stage.add_argument("--adb")
+        for field in ("apk", "test-apk", "build-info", "output"):
+            stage.add_argument("--" + field, type=Path, required=True)
+        if name == "restore":
+            for field in ("source", "baseline-apk", "baseline-test-apk"):
+                stage.add_argument("--" + field, type=Path, required=True)
+    execute(parser.parse_args())
+
+
+if __name__ == "__main__":
+    main()

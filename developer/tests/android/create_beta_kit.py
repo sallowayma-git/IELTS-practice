@@ -2,16 +2,18 @@
 """Package a trusted beta only after every required device and upgrade report passes."""
 import argparse
 import json
+import re
 from pathlib import Path
 import shutil
 
 from build_info import apk_integrity, sha256
-from upgrade_support import baselines, validate_target, write_json
+from backup_compatibility import EXPORT_BASELINES, TABLE_CATEGORIES
+from upgrade_support import PACKAGE, baselines, validate_target, write_json
 
 DEVICE_COUNTS = {
-    "android-device-26-baseline/phone": 74,
+    "android-device-26-baseline/phone": 76,
     "android-device-26-phone/adaptation": 6,
-    "android-device-37.0-baseline/phone": 74,
+    "android-device-37.0-baseline/phone": 76,
     "android-device-37.0-baseline/large-font": 5,
     "android-device-37.0-baseline/tablet": 5,
     **{f"android-device-37.0-{name}/adaptation": 7 if name == "boundary" else 6
@@ -21,7 +23,64 @@ DEVICE_COUNTS = {
 }
 
 
-def verified_reports(upgrade_root, device_root, metadata):
+def archive_evidence(value, producer):
+    manifest = value.get("manifest", {})
+    tables = value.get("database", {}).get("tables", {})
+    if (not value.get("passed") or not re.fullmatch(r"[0-9a-f]{64}", value.get("archive_sha256", "")) or
+            not re.fullmatch(r"[0-9a-f]{64}", value.get("payload_sha256", "")) or
+            manifest.get("payloadSha256") != value["payload_sha256"] or
+            (manifest.get("applicationId"), manifest.get("versionName"), manifest.get("versionCode")) !=
+            (PACKAGE, producer["version_name"], producer["version_code"]) or
+            (manifest.get("format"), manifest.get("formatVersion"), manifest.get("databaseVersion")) != ("evo-learning-backup", 1, 2) or
+            set(tables) != set(TABLE_CATEGORIES) or
+            manifest.get("counts") != {category: tables[table]["rows"] for table, category in TABLE_CATEGORIES.items()}):
+        raise ValueError("Missing or mismatched archive/source-database evidence")
+
+
+def verified_compatibility(root, metadata):
+    reports = {}
+    for path in Path(root).rglob("backup-compatibility-report.json") if root is not None else []:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        api = report.get("device", {}).get("sdk")
+        source = report.get("source_report", {})
+        exported = report.get("source_export", {})
+        archive_evidence(exported, metadata)
+        if (api not in ("26", "37") or api in reports or not report.get("passed") or
+                report.get("device_kind") != "emulator" or report.get("direction") != "candidate-to-p3-beta4" or
+                report.get("source_build") != metadata or report.get("receiver_baseline") != "p3-beta4" or
+                report.get("receiver_build") != baselines()["baselines"]["p3-beta4"] or
+                not source.get("passed") or source.get("build") != metadata or
+                source.get("device", {}).get("sdk") != api or source.get("export") != exported or
+                report.get("transferred_archive_sha256") != exported["archive_sha256"]):
+            raise ValueError("Missing, duplicate, failed or mismatched reverse compatibility evidence")
+        for commands, required in ((source.get("commands", []), {"initial-package", "export-in-candidate"}),
+                                   (report.get("commands", []), {"initial-package", "seed-in-original-receiver", "readback-transferred-document"})):
+            if not commands or not all(row["passed"] for row in commands) or not required.issubset({row["name"] for row in commands}):
+                raise ValueError("Reverse compatibility requires successful executed original-application checks")
+        before = report.get("before")
+        cancelled = report.get("cancel_comparison", {})
+        restored = report.get("restore_comparison", {})
+        restarted = report.get("restart_comparison", {})
+        expected = dict(exported["database"], preferences_sha256=(before or {}).get("preferences_sha256"))
+        if (not before or before["tables"] == expected["tables"] or
+                any(not result.get("passed") for result in (cancelled, restored, restarted)) or
+                cancelled.get("before") != before or cancelled.get("after") != before or
+                restored.get("before") != expected or restored.get("after") != expected or
+                restarted.get("before") != expected or restarted.get("after") != expected):
+            raise ValueError("Reverse compatibility must preserve cancelled data, restored columns and local preferences after restart")
+        for key in ("restored_export", "restart_export"):
+            actual = report.get(key, {})
+            archive_evidence(actual, metadata)
+            if actual != dict(exported, database=expected):
+                raise ValueError("Reverse compatibility archive/database association differs")
+        reports[api] = report
+    if set(reports) != {"26", "37"}:
+        raise ValueError("Both API 26/37 original beta.4 reverse compatibility reports are required")
+    return [{"api": api, "direction": "candidate-to-p3-beta4", "passed": True,
+             "archive_sha256": reports[api]["source_export"]["archive_sha256"]} for api in sorted(reports)]
+
+
+def verified_reports(upgrade_root, device_root, metadata, compatibility_root=None):
     upgrades = {}
     for path in Path(upgrade_root).rglob("upgrade-report.json"):
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -34,16 +93,37 @@ def verified_reports(upgrade_root, device_root, metadata):
                 not report.get("comparison", {}).get("passed") or not report.get("restart_comparison", {}).get("passed")):
             raise ValueError("Missing, failed or mismatched upgrade evidence")
         commands = report.get("commands", [])
-        required = {"seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui"}
-        if key[1] == "p3-beta3":
-            required |= {"export-in-original-beta3", "restore-original-beta3-export", "restart-original-beta3-restore"}
-            if not report.get("original_backup_restart", {}).get("passed"):
-                raise ValueError("Original beta.3 export restoration and restart evidence is required")
+        required = {"seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui",
+                    "export-upgraded-data", "replace-upgraded-data", "restore-upgraded-export", "restart-upgraded-restore"}
+        exported = report.get("roundtrip_export", {})
+        archive_evidence(exported, metadata)
+        expected = report["comparison"]["after"]
+        empty = report.get("roundtrip_empty", {})
+        if (exported["database"] != expected or set(empty.get("tables", {})) != set(TABLE_CATEGORIES) or
+                any(value["rows"] != 0 for value in empty["tables"].values()) or
+                empty.get("preferences_sha256") != expected["preferences_sha256"] or
+                any(not report.get(name, {}).get("passed") or report[name].get("before") != expected or
+                    report[name].get("after") != expected for name in ("roundtrip_comparison", "roundtrip_restart"))):
+            raise ValueError("Every upgrade requires actual export, empty replacement, restoration and restart comparisons")
+        if key[1] in EXPORT_BASELINES:
+            required |= {"export-in-original-app", "restore-original-export", "restart-original-restore"}
+            original = report.get("original_export", {})
+            restored = report.get("original_backup_payload", {})
+            archive_evidence(original, report["baseline_build"])
+            archive_evidence(restored, report["baseline_build"])
+            if (not report.get("original_backup_restart", {}).get("passed") or
+                    not report.get("original_backup_comparison", {}).get("passed") or
+                    original["archive_sha256"] != restored["archive_sha256"] or
+                    original["database"]["tables"] != restored["database"]["tables"] or
+                    report["original_backup_comparison"].get("after") != restored["database"] or
+                    report["original_backup_restart"].get("before") != restored["database"] or
+                    report["original_backup_restart"].get("after") != restored["database"]):
+                raise ValueError("Original backup export restoration and restart evidence is required")
         if not commands or not all(item["passed"] for item in commands) or not required.issubset({item["name"] for item in commands}):
             raise ValueError("Upgrade report has failed or missing executed checks")
         upgrades[key] = report
     if len(upgrades) != 2 * len(baselines()["baselines"]):
-        raise ValueError("All ten passing API/baseline upgrade reports are required")
+        raise ValueError(f"All {2 * len(baselines()['baselines'])} passing API/baseline upgrade reports are required")
     devices = {}
     for path in Path(device_root).rglob("device-report.json"):
         relative = path.relative_to(device_root).as_posix()
@@ -72,16 +152,18 @@ def verified_reports(upgrade_root, device_root, metadata):
         devices[key] = DEVICE_COUNTS[key]
     if set(devices) != set(DEVICE_COUNTS):
         raise ValueError(f"The complete {sum(DEVICE_COUNTS.values())}-execution device matrix is required")
+    compatibility = verified_compatibility(compatibility_root, metadata)
     return {"source_commit": metadata["source_commit"], "ci_run": metadata["ci_run"],
             "run_attempt": metadata["run_attempt"], "device_executions": sum(devices.values()), "devices": devices,
             "upgrade_paths": [{"api": api, "baseline": name, "passed": True} for api, name in sorted(upgrades)],
-            "physical_upgrade": "pending separate device-bound evidence",
+            "backup_compatibility": compatibility,
+            "physical_upgrade": "outside P3-03 scope; verify the stable artifact separately",
             "integration_acceptance": "pending separately authorized merge and main verification"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("apk", "build-info", "upgrade-reports", "device-reports", "output"):
+    for name in ("apk", "build-info", "upgrade-reports", "device-reports", "compatibility-reports", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--expected-version-name", required=True)
     parser.add_argument("--expected-version-code", type=int, required=True)
@@ -97,7 +179,7 @@ def main():
     integrity = apk_integrity(args.apk)
     if any(metadata.get(key) != value for key, value in integrity.items()):
         raise ValueError("Packaged asset evidence differs from build metadata")
-    validation = verified_reports(args.upgrade_reports, args.device_reports, metadata)
+    validation = verified_reports(args.upgrade_reports, args.device_reports, metadata, args.compatibility_reports)
     args.output.mkdir(parents=True, exist_ok=False)
     scripts = Path(__file__).resolve().parent
     shutil.copyfile(args.apk, args.output / f"IELTS-EVO-{metadata['version_name']}.apk")
@@ -115,7 +197,8 @@ def main():
         "Read RELEASE_NOTES.md and UPGRADE.md before updating. Verify SHA256SUMS. "
         "This package uses the existing authorized internal preview certificate. "
         "The application APK is the exact tested APK; it is not rebuilt during packaging.\n\n"
-        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions and ten real APK upgrade paths. "
+        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions, "
+        f"{len(validation['upgrade_paths'])} real APK upgrade paths and {len(validation['backup_compatibility'])} reverse compatibility paths. "
         "Physical-device and main integration acceptance are recorded separately. "
         "The included run_device_checks.py is a Python dependency; never run its clearing tests on a physical device.\n\n"
         "Actions artifacts are retained for 90 days. Keep a local copy for later verification. "

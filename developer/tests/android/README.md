@@ -1,5 +1,27 @@
 # Android verification
 
+P3-03 adds internal beta.5 (code 6), the accepted original beta.4 baseline and
+two additional migration tests per API. The current gate requires **219 device
+executions**, six separately observed process interruptions, **twelve original-APK
+upgrades**, and **two reverse file-compatibility paths**. Every upgrade exports its
+actual migrated data, observes an empty replacement, imports the original bytes,
+and compares all columns again after restart. Original beta.3/beta.4 applications
+export real documents restored in beta.5. Separate fresh emulators run original
+beta.4 and its original test provider to restore an actual beta.5 export through
+the UI; archive bytes and source/restored/restarted databases are independently
+compared. The current required baseline suite has 65 tests / 76 executions per
+API. Historical counts below describe P3-02 and earlier deliveries.
+
+The opt-in `verify_beta` workflow pins originals in `upgrade-baselines.json` and
+runs `run_upgrade_checks.py` plus the two-stage
+`run_backup_compatibility_checks.py export|restore` runner. Both require an
+explicit disposable emulator and reject contaminated installations. The reverse
+receiver starts with a fresh AVD and original beta.4, never an APK downgrade or a
+replacement test APK. `create_beta_kit.py --compatibility-reports` requires both
+API reports in addition to every exact-build upgrade and device report. Synthetic
+archives and original artifacts are retained with the evidence for 90 days.
+Physical HONOR testing is outside P3-03 and belongs to stable-artifact delivery.
+
 P3-02 implements the [version-1 backup contract](BACKUP_FORMAT.md) for preview and
 complete restoration. The JVM gate requires 39 tests, including bounded import,
 fixed P3-01 fixtures and write coordination. Device coverage adds five restore
