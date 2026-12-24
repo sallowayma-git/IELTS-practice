@@ -12,10 +12,15 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
-/** Runs after the original, hash-pinned beta.3 APK exported via CreateDocument. */
+/** Reads an unchanged document exported by the hash-pinned historical APK. */
 class OriginalBackupRestoreTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
+    private fun sourceVersion(): String = when (InstrumentationRegistry.getArguments().getString("upgradeBaseline")) {
+        "p3-beta3" -> "0.2.0-beta.3（4）"
+        "p3-beta4" -> "0.2.0-beta.4（5）"
+        else -> error("An original export-capable baseline must be selected")
+    }
     private fun waitFor(tag: String) = compose.waitUntil(20_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
@@ -24,7 +29,7 @@ class OriginalBackupRestoreTest {
         compose.onNodeWithTag(tag).performScrollTo().performClick()
     }
     @Test fun previewAndRestoreOriginalExport() {
-        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p3-beta3")
+        val version = sourceVersion()
         val before = runBlocking { app.backups.capture() }
         assertNotEquals(backupFixture(), before)
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
@@ -33,7 +38,7 @@ class OriginalBackupRestoreTest {
         compose.waitUntil(20_000) { device.hasObject(By.pkg(Pattern.compile(".*documentsui"))) }
         selectBackupDocument(device, By.text(Pattern.compile("IELTS-EVO-learning-backup-.*\\.zip")))
         waitFor("restore-preview")
-        compose.onNode(hasText("来源版本：0.2.0-beta.3（4）", substring = true)).assertExists()
+        compose.onNode(hasText("来源版本：$version", substring = true)).assertExists()
         assertEquals(before, runBlocking { app.backups.capture() })
         action("restore-review-confirm"); compose.onNodeWithTag("restore-confirm").performClick()
         compose.waitUntil(20_000) {
@@ -43,7 +48,7 @@ class OriginalBackupRestoreTest {
         assertEquals(backupFixture(), runBlocking { app.backups.capture() })
     }
     @Test fun verifyRestoredAfterRestart() {
-        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p3-beta3")
+        sourceVersion()
         waitFor("library-list")
         assertEquals(backupFixture(), runBlocking { app.backups.capture() })
     }

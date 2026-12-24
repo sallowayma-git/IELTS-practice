@@ -127,12 +127,12 @@ class Adb:
                                             ("adb.exe" if os.name == "nt" else "adb")) if os.environ.get("ANDROID_HOME") else "adb")
         self.commands = []
 
-    def run(self, label, *args, binary=False, timeout=60, missing=False):
+    def run(self, label, *args, binary=False, timeout=60, missing=False, input_bytes=None):
         path = self.directory / f"{len(self.commands):03d}-{label}{'.bin' if binary else '.txt'}"
         entry = {"name": label, "passed": False, "log": path.name}
         self.commands.append(entry)
         try:
-            result = subprocess.run([self.executable, "-s", self.serial, *map(str, args)], capture_output=True, timeout=timeout)
+            result = subprocess.run([self.executable, "-s", self.serial, *map(str, args)], input=input_bytes, capture_output=True, timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as error:
             path.with_suffix(".txt").write_text(str(error), encoding="utf-8")
             raise RuntimeError(label + ": ADB failed or timed out") from error

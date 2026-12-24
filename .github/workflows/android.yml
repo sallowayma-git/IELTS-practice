@@ -86,6 +86,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-build
+          retention-days: 90
           path: |
             apps/android/app/build/outputs/apk/
             apps/android/app/build/reports/
@@ -175,6 +176,8 @@ jobs:
         if: always()
         with:
           name: android-device-${{ matrix.api }}-${{ matrix.profile }}
+          retention-days: 90
+          retention-days: 90
           path: |
             device-reports/
             emulator.log
@@ -188,7 +191,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3]
+        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -241,11 +244,78 @@ jobs:
           path: |
             upgrade-evidence/
             baseline/baseline.json
+            baseline/original-artifact.zip
             emulator.log
+
+  backup-compatibility:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['26', '37.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - name: Fetch independently accepted original beta.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sdkmanager 'build-tools;37.0.0' platform-tools
+          python developer/tests/android/download_upgrade_baseline.py --baseline p3-beta4 --output baseline
+      - name: Export candidate and restore in a fresh original application
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "system-images;android-$API;default;x86_64" emulator
+          start_emulator() {
+            echo no | avdmanager create avd -n "$1" -k "system-images;android-$API;default;x86_64" --device pixel_6 --force
+            "$ANDROID_HOME/emulator/emulator" -avd "$1" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > "$1-emulator.log" 2>&1 &
+            emulator_pid=$!
+            sleep 2
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then cat "$1-emulator.log"; exit 1; fi
+            timeout 240 adb -s emulator-5554 wait-for-device
+            timeout 240 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+            adb -s emulator-5554 shell input keyevent 82
+            adb -s emulator-5554 shell wm size 1080x2400
+            adb -s emulator-5554 shell wm density 420
+          }
+          start_emulator donor
+          python developer/tests/android/run_backup_compatibility_checks.py export --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output compatibility-evidence/source
+          adb -s emulator-5554 emu kill
+          wait "$emulator_pid" || true
+          start_emulator receiver
+          python developer/tests/android/run_backup_compatibility_checks.py restore --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --baseline-apk baseline/app-debug.apk --baseline-test-apk baseline/app-debug-androidTest.apk --source compatibility-evidence/source --output compatibility-evidence/receiver
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-backup-compatibility-${{ matrix.api }}
+          retention-days: 90
+          path: |
+            compatibility-evidence/
+            baseline/baseline.json
+            baseline/original-artifact.zip
+            *-emulator.log
 
   beta:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
-    needs: [build, device, upgrade]
+    needs: [build, device, upgrade, backup-compatibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -273,9 +343,13 @@ jobs:
         with:
           pattern: android-device-*
           path: device-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-backup-compatibility-*
+          path: compatibility-artifacts
       - name: Package validated internal beta
         run: |
-          python developer/tests/android/create_beta_kit.py --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --output android-beta-kit --expected-version-name 0.2.0-beta.4 --expected-version-code 5 --release-notes developer/tests/android/reports/p3-02/RELEASE_NOTES.md --upgrade-guide developer/tests/android/reports/p3-02/UPGRADE.md
+          python developer/tests/android/create_beta_kit.py --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --compatibility-reports compatibility-artifacts --output android-beta-kit --expected-version-name 0.2.0-beta.5 --expected-version-code 6 --release-notes developer/tests/android/reports/p3-03/RELEASE_NOTES.md --upgrade-guide developer/tests/android/reports/p3-03/UPGRADE.md
       - uses: actions/upload-artifact@v4
         with:
           name: android-beta-kit
