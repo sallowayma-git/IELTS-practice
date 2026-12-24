@@ -184,7 +184,7 @@
       <span>{{ activeSuiteSessionId ? t('reading.the-older-version-of-this-set') : t('reading.the-older-version-of-this-draft') }}</span>
       <button v-if="activeSuiteSessionId" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
       <button v-else-if="!isEndlessMode && !idictationPending && asset && !error" class="btn-text" type="button" @click="startCurrentRevision">{{ t('reading.start-the-new-version') }}</button>
-      <router-link v-if="!activeSuiteSessionId && !isEndlessMode" class="btn-text" :to="{ name: 'PracticeLibrary' }">{{ t('reading.back-to-the-practice-library') }}</router-link>
+      <router-link v-if="!activeSuiteSessionId && !isEndlessMode" class="btn-text" :to="{ name: 'PracticeLibrary' }">{{ t('reading.back-to-the-reading-library') }}</router-link>
       <button class="btn-text" type="button" :disabled="loading" @click="loadAsset">{{ t('reading.recheck-the-older-version') }}</button>
     </div>
     <p v-else-if="error" class="runified-status is-error" role="alert">
@@ -246,7 +246,7 @@
       v-if="!loading && !localRecordLoading && asset && payload && !unavailableVersion && (!localRecord || examReady)"
       ref="shellRef"
       class="shell"
-      :class="{ 'review-mode': reviewMode, 'memorize-mode': isMemorizeMode }"
+      :class="{ 'review-mode': reviewMode, 'memorize-mode': isMemorizeMode, 'touch-drag': touchDrag.enabled }"
       :inert="(!materialMode && !examReady) || pendingSingleReview || practiceBusy || (suiteSession?.workflow && !timerRunning && !reviewMode && !suiteFrozen) ? true : undefined"
       data-practice-reading-page
       @click="handleWorkspaceClick"
@@ -256,6 +256,7 @@
       @dragover="handleDragOver"
       @dragleave="handleDragLeave"
       @drop="handleDrop"
+      v-on="touchDrag.listeners"
     >
       <ReadingPassagePane
         ref="readingPassagePane"
@@ -490,6 +491,7 @@ import { useReadingAttempt } from '@/modules/practice-reading/useReadingAttempt'
 import { useReadingUiPreferences } from '@/modules/practice-reading/useReadingUiPreferences'
 import { projectSuiteHtml } from '@/modules/practice-reading/suiteNumbering.js'
 import { useReadingInteractions } from '@/modules/practice-reading/useReadingInteractions'
+import { useTouchDrag } from '@/modules/practice-reading/useTouchDrag.js'
 import {
   escapeCss,
   normalizeQuestionId,
@@ -933,8 +935,11 @@ const headerSummary = computed(() => {
   return t('reading.questions', { p0: (category), p1: (questionCount), p2: (mode) })
 })
 const historyBack = computed(() => historyReturnPath(route))
-const returnRoute = computed(() => historyBack.value || { name: 'PracticeLibrary' })
-const returnLabel = computed(() => (vocabularySourceMode.value ? t('reading.back-to-reading-vocabulary') : historyBack.value ? t('reading.back-to-practice-records') : t('reading.back-to-the-practice-library')))
+// History wins, then the set being answered, then the library. Listening follows the same order.
+const returnRoute = computed(() => historyBack.value || (activeSuiteSessionId.value
+  ? { name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId.value } }
+  : { name: 'PracticeLibrary' }))
+const returnLabel = computed(() => (vocabularySourceMode.value ? t('reading.back-to-reading-vocabulary') : historyBack.value ? t('reading.back-to-history') : activeSuiteSessionId.value ? t('reading.back-to-the-set') : t('reading.back-to-the-reading-library')))
 const replaySessionId = computed(() => String(props.sessionId || route.params.sessionId || '').trim())
 const reviewMode = computed(() => Boolean(vocabularySourceMode.value || (submission.value
   && (replaySessionId.value || activeSuiteSessionId.value || isEndlessMode.value))))
@@ -999,6 +1004,10 @@ const {
   handleDragOver,
   handleDragLeave,
   handleDrop,
+  dragSourceAt,
+  dropTargetFor,
+  dropDragPayload,
+  clearDragSelection,
   syncDropzoneControl,
   syncPoolConsumedState,
   setReadOnlyDomControls
@@ -1010,6 +1019,11 @@ const {
   getRawAnswer,
   assignAnswer,
   recordQuestionVisit: (questionId) => recordQuestionVisit(questionId)
+})
+const touchDrag = useTouchDrag({
+  root: shellRef,
+  drag: { sourceAt: dragSourceAt, targetFor: dropTargetFor, drop: dropDragPayload, clearSelection: clearDragSelection },
+  resetOn: [() => answersLocked.value, () => payload.value, () => props.assetId, () => idictationPart.value]
 })
 nativeControls = useNativeAnswerControls({
   payloadSource: controlPayload,
@@ -1065,7 +1079,7 @@ const {
   activeSuiteSessionId,
   reviewMode,
   suiteTimerSource: () => suiteSession.value?.timer,
-  onAutoSubmit: () => submitAnswers()
+  onAutoSubmit: () => submitAnswers(false, true)
 })
 const {
   coachQuery,
@@ -2243,8 +2257,19 @@ async function endReadingSuite() {
   }
 }
 
+// Blank answers in a whole-set submission. Nothing to ask once the answers are sent or time is up.
+function unansweredInSet(whole) {
+  const session = suiteSession.value
+  const passages = session?.workflow?.passages
+  const wholeSet = passages && (session.flowMode === 'simulation' || (whole && session.allowSubmitAll))
+  if (!wholeSet || suiteSent.value || timerExpired.value) return 0
+  return session.sequence.reduce((count, entry, index) => entry.status === 'submitted' ? count
+    : count + Math.max(0, (passages[index]?.questionCount || 0) - (passages[index]?.answeredCount || 0)), 0)
+}
+
 const modeFlow = useReadingModeFlow({
   practiceSuite,
+  unansweredInSet,
   suiteSubmitFailed,
   restoreSubmittedMetadata,
   loadSourceSubmission: async id => {
@@ -2308,7 +2333,7 @@ const modeFlow = useReadingModeFlow({
   recycleSubmittedAttempt
 })
 
-function submitAnswers(whole = false) { return modeFlow.submitAnswers(whole) }
+function submitAnswers(whole = false, auto = false) { return modeFlow.submitAnswers(whole, auto) }
 let suiteCheckpointTimer
 onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !practiceBusy.value) void draftQueue.save() }, 10000) })
 onBeforeUnmount(() => window.clearInterval(suiteCheckpointTimer))

@@ -30,6 +30,7 @@ export interface ReadingModeFlowOptions {
   reviewRouteQuery?: () => Record<string, string>
   practiceSuite: ReturnType<typeof usePracticeSuite>
   suiteSubmitFailed?: Ref<boolean | 'whole'>
+  unansweredInSet?: (whole: boolean) => number
   assetSource: MaybeRefOrGetter<any>
   submission: Ref<any>
   suiteSession: Ref<any>
@@ -322,7 +323,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
   }
 
-  async function submitAnswers(whole = false) {
+  async function submitAnswers(whole = false, auto = false) {
     if (!canSubmit()) {
       return
     }
@@ -331,6 +332,8 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     if (options.suiteSubmitFailed) options.suiteSubmitFailed.value = false
     options.snapshotMessage.value = ''
     options.flushActiveQuestionVisit()
+    const wasRunning = Boolean(options.unansweredInSet
+      && (options.getPracticeTimerSnapshot() as { running?: boolean } | undefined)?.running)
     options.stopPracticeTimer()
     try {
       if (options.flushDraft && !await options.flushDraft()) {
@@ -341,6 +344,12 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
         throw new Error(t('reading.highlights-and-selection-notes-haven-t'))
       }
       if (activeSuiteSessionId()) {
+        // Counted after the flush, so the saved draft holds the latest answers.
+        const open = auto ? 0 : options.unansweredInSet?.(whole)
+        if (open && !window.confirm(t('listening.suite-unanswered', { p0: open }))) {
+          if (wasRunning) options.startPracticeTimer()
+          return
+        }
         await submitWorkflow(whole)
         return
       }

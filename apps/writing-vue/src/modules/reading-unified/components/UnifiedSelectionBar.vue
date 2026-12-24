@@ -7,6 +7,7 @@
     ref="barEl"
     :class="{ 'is-open': visible, 'is-above': Boolean(position.isAbove) }"
     :style="barStyle"
+    :data-tapped="position.tablet?.tapped"
     @mousedown.prevent
     @pointerdown="$emit('hold', true)"
     @pointerup="release"
@@ -56,7 +57,7 @@ const measured = ref(null) // { left, arrowX } in viewport px, derived from the 
 // only top/left are CSS. Once measured, left/arrow follow centerX; before that the
 // composable's rough left is used.
 const barStyle = computed(() => {
-  const { isAbove: _isAbove, centerX: _centerX, ...style } = props.position
+  const { isAbove: _isAbove, centerX: _centerX, tablet: _tablet, ...style } = props.position
   if (!measured.value) return style
   return {
     ...style,
@@ -78,8 +79,11 @@ function measureBar() {
   const width = el.offsetWidth
   el.style.left = prevLeft
   if (!width) return
-  const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN)
-  const left = Math.min(Math.max(centerX - width / 2, VIEWPORT_MARGIN), maxLeft)
+  // The tablet passes the visual viewport, which can be narrower and offset when zoomed.
+  const { left: viewLeft = 0, width: viewWidth = window.innerWidth } = props.position.tablet?.bounds || {}
+  const minLeft = viewLeft + VIEWPORT_MARGIN
+  const maxLeft = Math.max(minLeft, viewLeft + viewWidth - width - VIEWPORT_MARGIN)
+  const left = Math.min(Math.max(centerX - width / 2, minLeft), maxLeft)
   const arrowX = Math.min(Math.max(centerX - left, ARROW_EDGE_INSET), Math.max(ARROW_EDGE_INSET, width - ARROW_EDGE_INSET))
   measured.value = { left: Math.round(left), arrowX: Math.round(arrowX) }
 }

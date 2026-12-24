@@ -12,7 +12,7 @@
     <div class="reading-note-list">
       <div v-if="!entries.length" class="reading-note-empty">{{ t('reading.no-notes-yet') }}</div>
       <div v-for="(note, index) in entries" :key="note.id || note.text + index" class="reading-note-row">
-        <button class="reading-note-open" type="button" :title="note.text" :tabindex="drawerTabindex" @click="$emit('locate', note)">{{ note.text }}</button>
+        <button class="reading-note-open" type="button" :title="note.text" :tabindex="drawerTabindex" @click="locate(note)">{{ note.text }}</button>
       </div>
     </div>
   </aside>
@@ -50,6 +50,7 @@
 
 <script setup>
 import { t } from '../../../i18n/index.js'
+import { isLanMode } from '../../../utils/lan-mode.js'
 import { computed, nextTick, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -61,7 +62,16 @@ const props = defineProps({
   error: { type: String, default: '' }
 })
 
-defineEmits(['open-editor', 'close-editor', 'close-drawer', 'locate', 'update:text', 'retry-load'])
+const emit = defineEmits(['open-editor', 'close-editor', 'close-drawer', 'locate', 'update:text', 'retry-load'])
+
+// The page scrolls to the note synchronously; on a tablet the drawer may be on top of it.
+function locate(note) {
+  emit('locate', note)
+  if (!isLanMode()) return
+  const found = document.querySelector('.reading-note-flash')?.getBoundingClientRect()
+  const drawer = document.getElementById('reading-note-drawer').getBoundingClientRect()
+  if (found && found.right > drawer.left) emit('close-drawer')
+}
 
 // The opensource editor is a fixed, draggable dialog; centred here.
 const editorStyle = { display: 'flex', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }

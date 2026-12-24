@@ -1,0 +1,32 @@
+/* Tablet (LAN mode) only: every rule hangs off html.lan-annotate, which
+   useTabletAnnotation adds; the preview highlight is only ever set by it. */
+::highlight(lan-swipe-preview) { background-color: rgba(37, 99, 235, 0.35); }
+
+/* Vertical swipes scroll, sideways swipes mark. */
+.lan-annotate .runified :is(#left, #question-groups, [data-study-transcript]) { touch-action: pan-y pinch-zoom; }
+.lan-annotate .runified .hl { cursor: pointer; }
+
+.lan-annotate .runified #selbar { gap: 6px; padding: 4px; }
+.lan-annotate .runified #selbar button { min-width: 64px; touch-action: manipulation; }
+/* A tapped mark is already highlighted; a tapped note already is a note. */
+.lan-annotate .runified #selbar[data-tapped] #btnHL,
+.lan-annotate .runified #selbar[data-tapped="note"] #btnNote { display: none; }
+
+.lan-annotate .runified .review-highlight-dictionary-bubble button { min-width: 44px; min-height: 44px; }
+
+/* Notes stay inside what the on-screen keyboard leaves visible. */
+.lan-annotate .runified .reading-note-close,
+.lan-annotate .runified .reading-note-outline-add { width: 44px; height: 44px; }
+.lan-annotate .runified .reading-note-open { min-height: 44px; }
+.lan-annotate .runified #reading-note-drawer { top: var(--lan-vv-top); bottom: auto; height: var(--lan-vv-height); }
+.lan-annotate .runified #reading-note-editor {
+  top: calc(var(--lan-vv-top) + var(--lan-vv-height) / 2) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  height: min(520px, calc(var(--lan-vv-height) - 16px)) !important;
+  min-height: 0;
+  resize: none;
+}
+.lan-annotate .runified .reading-note-editor-head { padding-block: 2px; cursor: default; }
+.lan-annotate .runified .reading-note-editor-body { padding: 8px; overflow: auto; }
+.lan-annotate .runified .reading-note-body { min-height: 0; font-size: 16px; resize: none; }

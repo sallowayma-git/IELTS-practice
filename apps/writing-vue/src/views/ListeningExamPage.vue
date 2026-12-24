@@ -21,7 +21,7 @@
     </UnifiedExamHeader>
     <UnifiedOptionsPanel v-if="optionsOpen" :reading-controls="false" @close="toggleOptions">
       <template #actions>
-        <HistoryExitLink v-if="!embedded" class="settings-option listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">{{ t('listening.back-to-the-listening-library') }}</HistoryExitLink>
+        <HistoryExitLink v-if="!embedded" class="settings-option listening-exam__back" :fallback="exitRoute">{{ exitLabel }}</HistoryExitLink>
       </template>
     </UnifiedOptionsPanel>
 
@@ -40,7 +40,7 @@
       <LocalPracticeRecord v-if="localRecord && (loading || !payload)" :record="localRecord" />
       <p v-if="reviewVersionMismatch" class="listening-practice__notice" role="status" data-listening-version-mismatch>
         {{ t('listening.this-version-could-not-be-matched') }}
-        <HistoryExitLink class="btn btn-secondary btn-sm" :fallback="{ name: 'ListeningLibrary' }">{{ t('listening.return-to-history-or-the-library') }}</HistoryExitLink>
+        <HistoryExitLink class="btn btn-secondary btn-sm" :fallback="exitRoute">{{ exitLabel }}</HistoryExitLink>
       </p>
       <p v-else-if="loading" class="listening-practice__status" role="status" aria-live="polite">{{ t('listening.loading-listening-material') }}</p>
       <section v-else-if="error" class="listening-state" role="alert">
@@ -260,6 +260,7 @@
       :is-marked="isMarkedQuestion" :flags-read-only="flagsReadOnly" @toggle-marked-question="toggleMarkedQuestion"
       :submit-disabled="readOnlyAnswers || isPreview"
       :submit-label="submitted ? t('listening.answers-submitted') : isPreview ? t('listening.submission-unavailable') : submitting ? t('listening.submitting') : suite?.simulation && !reviewMode ? t('reading.submit-full-set') : t('listening.submit-answers')"
+      :show-reset="canRedo" :reset-label="t('reading.redo-this-passage')" @reset="redoPractice"
       @open-part="openPart" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="leaveExam"
     />
   </div>
@@ -349,9 +350,6 @@ function toggleOptions() {
   optionsOpen.value = !optionsOpen.value
   if (!optionsOpen.value) void nextTick(() => document.getElementById('settings-btn')?.focus())
 }
-function exitReview() {
-  if (!returnToHistory(router, route)) router.push({ name: 'ListeningLibrary' })
-}
 const isPreview = computed(() => isIdictationListeningPreview(props.assetId))
 
 const reviewMode = computed(() => Boolean(props.attemptId) || route.name === 'PracticeListeningReview')
@@ -426,7 +424,9 @@ const {
   dictionaryLookupEnabled: () => reviewMode.value,
   getHighlightScope: () => `listening-${activeSection.value}`,
   appendReadingNoteQuote,
-  vocabularyActivity: 'listening'
+  vocabularyActivity: 'listening',
+  lookupRootSource: () => transcriptVisible.value ? transcriptBodyRef.value : null,
+  onLookupSelection: range => { transcriptWord.value = transcriptCandidate(transcriptBodyRef.value, range) }
 })
 
 watch([activeSection, () => props.assetId, () => props.attemptId], () => {
@@ -458,11 +458,10 @@ function captureTranscriptWord() {
   if (!pane || !transcriptVisible.value || !selection?.rangeCount) return
   if (!pane.contains(selection.anchorNode)) return
   const collapsed = selection.isCollapsed
-  transcriptWord.value = nextTranscriptWord(transcriptWord.value, { type: 'selection', collapsed, candidate: collapsed ? null : transcriptCandidate(pane, selection) })
+  transcriptWord.value = nextTranscriptWord(transcriptWord.value, { type: 'selection', collapsed, candidate: collapsed ? null : transcriptCandidate(pane, selection.getRangeAt(0)) })
 }
 
-function transcriptCandidate(pane, selection) {
-  const range = selection.getRangeAt(0)
+function transcriptCandidate(pane, range) {
   const ancestor = range.commonAncestorContainer
   const element = ancestor.nodeType === Node.ELEMENT_NODE ? ancestor : ancestor.parentElement
   const sentence = element?.closest('[data-transcript-english]')
@@ -535,6 +534,16 @@ const suite = suiteId && !props.embedded ? reactive(useListeningSuite({
   ready: () => !loading.value && !error.value && Boolean(payload.value),
   onExpired: () => submitSuite({ auto: true })
 })) : null
+// History wins, then the set being answered, then the library: the same order as reading.
+const exitRoute = suiteId
+  ? { name: 'PracticeReadingSuite', params: { sessionId: suiteId } }
+  : { name: 'ListeningLibrary' }
+const exitLabel = t(suiteId ? 'reading.back-to-the-set' : 'listening.back-to-the-listening-library')
+const canRedo = computed(() => reviewMode.value && !props.embedded && !suiteId)
+// The route carries nothing of the reviewed attempt, so this starts a fresh one.
+function redoPractice() {
+  return router.replace({ name: 'PracticeListening', params: { assetId: props.assetId }, query: practiceLibraryQueueQuery(route.query) })
+}
 const singleClock = createListeningDraftClock()
 // A suite is timed by the suite clock, so pausing the draft pauses that too.
 const draftClock = !suite || reviewMode.value ? singleClock : {
@@ -1261,8 +1270,7 @@ async function openSuitePart(target, questionId) {
 }
 
 function leaveExam() {
-  if (suite && !reviewMode.value) return router.push({ name: 'PracticeReadingSuite', params: { sessionId: suiteId } })
-  return exitReview()
+  if (!returnToHistory(router, route)) return router.push(exitRoute)
 }
 
 function toggleSuiteTimer() {

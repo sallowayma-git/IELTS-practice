@@ -6,6 +6,8 @@ import { newKey } from '@/api/reading-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { isTextEditingTarget } from '@/utils/context-menu.js'
+import { isLanMode } from '@/utils/lan-mode.js'
+import { useTabletAnnotation } from './useTabletAnnotation.js'
 import {
   findReadingVocabRange,
   removeReadingVocabOccurrence,
@@ -148,6 +150,9 @@ export interface ReadingHighlightControllerOptions {
   vocabularyActivity?: 'reading' | 'listening'
   vocabularySourceTitle?: () => string | null | undefined
   vocabularyOccurrenceId?: () => string | null | undefined
+  /** Tablet only: text where a swipe picks a word to look up instead of marking. */
+  lookupRootSource?: () => HTMLElement | null
+  onLookupSelection?: (range: Range) => void
 }
 
 export interface SentenceSelection {
@@ -215,6 +220,22 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   // IDs are allocated when marking. A null entry is always an explicit remove,
   // including a remove made while the initial insert is still in flight.
   const highlightChanges = new Map<string, HighlightRecord | null>()
+  // The one gate for everything the tablet does differently.
+  const tablet = isLanMode() ? useTabletAnnotation({
+    roots: () => Object.values(getHighlightRoots()),
+    accepts: (range: Range) => !intersectsRestrictedOption(range),
+    present: (range: Range, mark: HTMLElement | null = markAround(range)) => presentRange(range, mark),
+    dismiss: () => {
+      closeSelectionToolbar()
+      closeDictionaryBubble()
+    },
+    currentRange: () => lastSelectionRange,
+    barVisible: selectionToolbarVisible,
+    barStyle: selectionToolbarStyle,
+    bubble: dictionaryBubble,
+    lookupRoot: options.lookupRootSource,
+    onLookup: options.onLookupSelection
+  }) : null
 
   function assetId() {
     return String(options.assetIdSource?.() || '').trim()
@@ -854,6 +875,26 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     selectionToolbarVisible.value = true
   }
 
+  function markAround(range: Range) {
+    const node = range.commonAncestorContainer
+    const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : node as Element
+    return element?.closest?.('.hl') as HTMLElement | null
+  }
+
+  function presentRange(
+    range: Range,
+    mark: HTMLElement | null,
+    anchor: Pick<DOMRect, 'top' | 'bottom' | 'left' | 'width'> | null = null
+  ) {
+    lastSelectionRange = range.cloneRange()
+    canAnalyzeSelection.value = isSentenceSelection(range)
+    selectionVocabTerm.value = vocabularyTerm(range.toString())
+    currentHighlightNode = mark
+    selectionHasMark.value = Boolean(mark || marksInSelection(range).length)
+    if (!anchor && tablet?.placeBar(range)) return
+    positionSelectionToolbar(anchor || range.getBoundingClientRect())
+  }
+
   // Dragging touch selection handles fires selectionchange continuously; wait for the
   // handles to settle instead of re-positioning the bar on every step.
   const COARSE_SETTLE_MS = 250
@@ -866,6 +907,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     selectionTimer = window.setTimeout(() => {
       if (keepSelectionToolbar.value) return
       const selection = window.getSelection?.()
+      if (tablet?.keepsPreview(selection)) return
       if (!selection || !selection.rangeCount || selection.isCollapsed) {
         selectionVocabTerm.value = ''
         canAnalyzeSelection.value = false
@@ -885,17 +927,14 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         closeSelectionToolbar()
         return
       }
-      lastSelectionRange = range.cloneRange()
-      canAnalyzeSelection.value = isSentenceSelection(range)
-      selectionVocabTerm.value = vocabularyTerm(range.toString())
-      currentHighlightNode = highlightNode
-      selectionHasMark.value = Boolean(highlightNode || marksInSelection(range).length)
-      positionSelectionToolbar(range.getBoundingClientRect())
+      presentRange(range, highlightNode)
     }, coarse ? COARSE_SETTLE_MS : 10)
   }
 
   // Right-click on a passage/question selection opens the toolbar at the pointer.
   function handleSelectionContextMenu(event: MouseEvent) {
+    // A tablet long press belongs to the system selection, not to the pointer menu.
+    if (tablet && (event as PointerEvent).pointerType === 'touch') return
     if (!options.contextMenuEnabledSource?.() || isTextEditingTarget(event.target)) return
     const selection = window.getSelection?.()
     if (!selection || !selection.rangeCount || selection.isCollapsed || !selection.toString().trim()) return
@@ -906,12 +945,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     if (!roots.some((root) => root.contains(container))) return
     if (intersectsRestrictedOption(range)) return closeSelectionToolbar()
     event.preventDefault()
-    lastSelectionRange = range.cloneRange()
-    canAnalyzeSelection.value = isSentenceSelection(range)
-    selectionVocabTerm.value = vocabularyTerm(range.toString())
-    currentHighlightNode = container?.closest?.('.hl') as HTMLElement | null
-    selectionHasMark.value = Boolean(currentHighlightNode || marksInSelection(range).length)
-    positionSelectionToolbar({ top: event.clientY, bottom: event.clientY, left: event.clientX, width: 0 })
+    presentRange(range, container?.closest?.('.hl') as HTMLElement | null,
+      { top: event.clientY, bottom: event.clientY, left: event.clientX, width: 0 })
   }
 
   function marksInSelection(range: Range) {
@@ -1173,6 +1208,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         void openDictionaryBubble(highlight)
         return
       }
+      if (tablet?.openMark(highlight, target!)) return
     }
     if (target?.closest?.('#selbar, #review-highlight-dictionary-bubble, #settings-panel, #settings-btn')) {
       return
@@ -1197,6 +1233,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     document.addEventListener('contextmenu', handleSelectionContextMenu, true)
     document.addEventListener('keydown', handleHighlightKeydown, true)
     listenersAttached = true
+    tablet?.setMarking(true)
   }
 
   function detachHighlightDocumentListeners() {
@@ -1207,6 +1244,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     document.removeEventListener('contextmenu', handleSelectionContextMenu, true)
     document.removeEventListener('keydown', handleHighlightKeydown, true)
     listenersAttached = false
+    tablet?.setMarking(false)
     clearVocabularyHighlights()
   }
 
