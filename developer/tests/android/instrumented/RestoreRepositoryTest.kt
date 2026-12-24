@@ -10,7 +10,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RestoreRepositoryTest {
-    private fun exercise(test: suspend (EvoDatabase, RoomBackupRestoreRepository) -> Unit) = runBlocking {
+    private fun exercise(test: suspend CoroutineScope.(EvoDatabase, RoomBackupRestoreRepository) -> Unit) = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         val database = Room.inMemoryDatabaseBuilder(app, EvoDatabase::class.java).build()
         try { test(database, RoomBackupRestoreRepository(database)) } finally { database.close() }
