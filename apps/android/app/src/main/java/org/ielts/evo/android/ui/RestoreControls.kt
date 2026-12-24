@@ -1,0 +1,66 @@
+package org.ielts.evo.android.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.ielts.evo.android.domain.BackupCounts
+
+private fun BackupCounts.description() = "${drafts} 份草稿、${attempts} 条历史、${annotations} 条批注、${annotationVersions} 个文章版本"
+
+@Composable
+fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { model.selected(it?.toString()) }
+    LaunchedEffect(state.requestId, state.phase) {
+        val id = state.requestId
+        if (id != null && model.claimPicker(id)) {
+            try { launcher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+            catch (_: android.content.ActivityNotFoundException) { model.pickerUnavailable() }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().testTag("restore-section")) {
+        OutlinedButton(onClick = model::start, enabled = !state.busy && !exportBusy, modifier = Modifier.testTag("backup-restore")) {
+            Text(if (state.phase == RestorePhase.FAILED) "重新选择备份" else "选择备份并恢复")
+        }
+        if (state.phase in setOf(RestorePhase.INITIALIZING, RestorePhase.READING, RestorePhase.RESTORING))
+            LinearProgressIndicator(Modifier.fillMaxWidth().testTag("restore-progress"))
+        state.message?.let { Text(it, modifier = Modifier.testTag("restore-status"),
+            color = if (state.phase == RestorePhase.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+        state.preview?.let { preview ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("restore-preview")) {
+                Text("备份预览", style = MaterialTheme.typography.titleMedium)
+                Text("兼容：备份格式 ${preview.manifest.formatVersion} · 数据库 ${preview.manifest.databaseVersion}")
+                Text("来源版本：${preview.manifest.versionName}（${preview.manifest.versionCode}）\n备份时间：${preview.manifest.exportedAt}")
+                Text("备份中：${preview.manifest.counts.description()}", Modifier.testTag("restore-backup-counts"))
+                Text("本机当前：${preview.local.counts.description()}", Modifier.testTag("restore-local-counts"))
+                Text("恢复将完整覆盖本机学习数据。请先导出当前数据，以便需要时自行恢复。外观设置保留。")
+                if (preview.manifest.counts == BackupCounts(0, 0, 0, 0))
+                    Text("这是空备份：恢复后将清空全部草稿、历史、批注及文章版本。", color = MaterialTheme.colorScheme.error)
+                Button(onClick = model::requestConfirmation, enabled = state.phase == RestorePhase.PREVIEW,
+                    modifier = Modifier.testTag("restore-review-confirm")) { Text("恢复此备份") }
+                TextButton(onClick = model::cancel, enabled = state.phase == RestorePhase.PREVIEW,
+                    modifier = Modifier.testTag("restore-cancel")) { Text("取消恢复") }
+            }
+        }
+        if (state.phase == RestorePhase.READING && state.preview == null)
+            TextButton(onClick = model::cancel, modifier = Modifier.testTag("restore-cancel-reading")) { Text("取消读取") }
+    }
+    if (state.phase == RestorePhase.CONFIRM) AlertDialog(onDismissRequest = model::dismissConfirmation,
+        title = { Text("确认完整覆盖学习数据？") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("本机现有数据：${state.preview!!.local.counts.description()}。")
+            Text("将替换为备份中的：${state.preview!!.manifest.counts.description()}。")
+            Text(if (state.preview!!.manifest.counts == BackupCounts(0, 0, 0, 0)) "空备份将清空全部学习数据。"
+                else "当前草稿、历史和批注将被覆盖。此操作无法自动撤销，外观设置保留。")
+        } },
+        confirmButton = { TextButton(onClick = model::restore, modifier = Modifier.testTag("restore-confirm")) { Text("确认覆盖并恢复") } },
+        dismissButton = { TextButton(onClick = model::dismissConfirmation, modifier = Modifier.testTag("restore-confirm-cancel")) { Text("返回核对") } })
+}

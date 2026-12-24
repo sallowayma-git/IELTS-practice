@@ -52,7 +52,7 @@ class EvoViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(EvoUiState())
     val state = mutableState.asStateFlow()
-    private data class Save(val draft: Draft, val completion: CompletableDeferred<Boolean>? = null)
+    private data class Save(val draft: Draft?, val completion: CompletableDeferred<Boolean>? = null)
     private val saves = Channel<Save>(Channel.UNLIMITED)
     private var foreground = false
     private var clock = PracticeClock()
@@ -60,6 +60,7 @@ class EvoViewModel(
     init {
         viewModelScope.launch {
             for (request in saves) {
+                if (request.draft == null) { request.completion?.complete(true); continue }
                 try {
                     repository.saveDraft(request.draft)
                     mutableState.update { current ->
@@ -280,6 +281,19 @@ class EvoViewModel(
         val result = CompletableDeferred<Boolean>()
         saves.send(Save(draft, result))
         return result.await()
+    }
+
+    suspend fun prepareRestore() {
+        check(mutableState.value.screen == Screen.SETTINGS && mutableState.value.session == null && !mutableState.value.busy)
+        val barrier = CompletableDeferred<Boolean>()
+        saves.send(Save(null, barrier))
+        check(barrier.await())
+    }
+
+    fun restored() {
+        clock = PracticeClock()
+        mutableState.update { it.copy(session = null, review = null, historyManagement = HistoryManagementState(),
+            savedRevision = 0, saveError = null, elapsedMs = 0, error = null, jumpSerial = 0) }
     }
 
     fun navigate(target: Screen) = viewModelScope.launch {

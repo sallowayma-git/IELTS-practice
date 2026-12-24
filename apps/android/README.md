@@ -1,13 +1,16 @@
 # Android reading preview
 
-The current internal beta candidate is **0.2.0-beta.3 (version code 4)**. Its package ID and
-authorized preview certificate remain unchanged. See the [P3-01 release notes](../../developer/tests/android/reports/p3-01/RELEASE_NOTES.md)
-and [compatible-upgrade procedure](../../developer/tests/android/reports/p3-01/UPGRADE.md).
+The current internal beta candidate is **0.2.0-beta.4 (version code 5)**. Its package ID and
+authorized preview certificate remain unchanged. See the [P3-02 release notes](../../developer/tests/android/reports/p3-02/RELEASE_NOTES.md)
+and [upgrade and recovery procedure](../../developer/tests/android/reports/p3-02/UPGRADE.md).
 
 Settings supports unencrypted learning-data backup export through the system document picker.
 The versioned ZIP retains drafts, immutable history, annotations and frozen content versions;
 it excludes appearance settings. Export verifies the saved bytes before reporting success.
-Restore is a separate P3-02 delivery. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
+**Select backup and restore** opens the system picker, validates compatibility and shows backup/local counts.
+A second confirmation completely replaces all four learning tables; an empty backup clears them.
+Appearance settings are preserved. Export current data first. Import is limited to a 32 MiB ZIP,
+a 64 KiB manifest and a 32 MiB decompressed payload. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
 
 ## Build
 
@@ -72,4 +75,4 @@ archiving and undo are outside this increment.
 
 Included: category/title filtering, all question types in the curated selection, marks, resume, submission confirmation, per-question answers and existing explanations, history, responsive native layout, versioned within-block passage annotations.
 
-Deferred: AI, writing, listening, vocabulary, desktop synchronization, import/export, full exam simulation, cross-block selections, question annotations, dictionary lookup, store publishing and release signing. Single-passage accuracy is not converted to an IELTS Band.
+Deferred: AI, writing, listening, vocabulary, desktop synchronization, content import/export, full exam simulation, cross-block selections, question annotations, dictionary lookup, store publishing and release signing. Single-passage accuracy is not converted to an IELTS Band.

@@ -32,7 +32,7 @@ class UpgradeUiTest {
 
     @Test fun reopenPreservedDraftHistoryAndAnnotations() {
         val baseline = InstrumentationRegistry.getArguments().getString("upgradeBaseline")
-        require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2"))
+        require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3"))
         val attempt = runBlocking { app.repository.history.first().single() }
         val original = runBlocking { app.repository.attempt(attempt.id) }
         waitFor("library-list")

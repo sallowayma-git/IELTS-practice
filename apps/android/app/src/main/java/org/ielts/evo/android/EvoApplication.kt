@@ -9,6 +9,11 @@ import org.ielts.evo.android.data.DisplayPreferences
 import org.ielts.evo.android.data.EvoDatabase
 import org.ielts.evo.android.data.RoomReadingRepository
 import org.ielts.evo.android.data.RoomAnnotationRepository
+import org.ielts.evo.android.data.RoomBackupRestoreRepository
+import org.ielts.evo.android.data.FileBackupImporter
+import org.ielts.evo.android.data.BackupSource
+import org.ielts.evo.android.data.FileRestoreJournal
+import android.net.Uri
 
 class EvoApplication : Application() {
     val database by lazy { EvoDatabase.open(this) }
@@ -18,4 +23,8 @@ class EvoApplication : Application() {
     val backups by lazy { RoomBackupRepository(database) }
     val backupExporter by lazy { FileBackupExporter(File(cacheDir, "learning-backup-staging"),
         DocumentBackupDestination(contentResolver), BuildConfig.APPLICATION_ID, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) }
+    val restoreRepository by lazy { RoomBackupRestoreRepository(database) }
+    val backupImporter by lazy { FileBackupImporter(File(cacheDir, "learning-restore-staging"),
+        BackupSource { requireNotNull(contentResolver.openInputStream(Uri.parse(it))) }, BuildConfig.APPLICATION_ID) }
+    val restoreJournal by lazy { FileRestoreJournal(File(filesDir, "restore-operation.json")) }
 }

@@ -36,6 +36,12 @@ data class AnnotationEntity(
 
 @Dao
 interface AnnotationDao {
+    @Query("DELETE FROM annotations")
+    suspend fun clearAnnotations()
+
+    @Query("DELETE FROM annotation_versions")
+    suspend fun clearVersions()
+
     @Query("SELECT * FROM annotation_versions ORDER BY id")
     suspend fun backupVersions(): List<AnnotationVersionEntity>
 
@@ -89,7 +95,7 @@ class RoomAnnotationRepository(private val database: EvoDatabase) : AnnotationRe
         return asset
     }
 
-    override suspend fun create(asset: ReadingAsset, anchor: AnnotationAnchor, note: String, id: String): PassageAnnotation = database.withTransaction {
+    override suspend fun create(asset: ReadingAsset, anchor: AnnotationAnchor, note: String, id: String): PassageAnnotation = database.operations.write { database.withTransaction {
         AnnotationContent.validate(asset, anchor)
         require(id.isNotBlank())
         val versionId = AnnotationContent.versionId(asset)
@@ -101,19 +107,19 @@ class RoomAnnotationRepository(private val database: EvoDatabase) : AnnotationRe
         val row = AnnotationEntity(id, versionId, anchor.blockIndex, anchor.start, anchor.end, anchor.quote, note, time, time, 0)
         dao.insert(row)
         row.model()
-    }
+    } }
 
-    override suspend fun update(annotation: PassageAnnotation, note: String): PassageAnnotation = database.withTransaction {
+    override suspend fun update(annotation: PassageAnnotation, note: String): PassageAnnotation = database.operations.write { database.withTransaction {
         val current = requireNotNull(dao.annotation(annotation.id)) { "Annotation was removed" }
         require(current.model() == annotation) { "Annotation has changed; reopen it before editing" }
         AnnotationContent.validate(versionAsset(annotation.versionId), annotation.anchor)
         check(dao.update(annotation.id, annotation.versionId, annotation.revision, note, Instant.now().toString()) == 1)
         requireNotNull(dao.annotation(annotation.id)).model()
-    }
+    } }
 
-    override suspend fun delete(annotation: PassageAnnotation) = database.withTransaction {
+    override suspend fun delete(annotation: PassageAnnotation) = database.operations.write { database.withTransaction {
         val current = dao.annotation(annotation.id) ?: return@withTransaction
         require(current.model() == annotation) { "Annotation has changed; reopen it before deleting" }
         check(dao.delete(annotation.id, annotation.versionId, annotation.revision) == 1)
-    }
+    } }
 }

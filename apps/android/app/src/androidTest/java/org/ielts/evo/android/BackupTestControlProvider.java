@@ -16,6 +16,15 @@ public final class BackupTestControlProvider extends ContentProvider {
         File[] files = folder.listFiles();
         Bundle result = new Bundle();
         switch (method) {
+            case "import":
+                if (!folder.isDirectory() && !folder.mkdirs()) throw new IllegalStateException("Cannot create test documents");
+                String imported = "file-" + java.util.UUID.randomUUID();
+                try {
+                    java.nio.file.Files.write(new File(folder, imported).toPath(), extras.getByteArray("bytes"));
+                    java.nio.file.Files.write(new File(folder, imported + ".name").toPath(), "P3-02 test backup.zip".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } catch (java.io.IOException error) { throw new IllegalStateException(error); }
+                BackupTestDocumentsProvider.lastDocument = imported;
+                return result;
             case "configure": BackupTestDocumentsProvider.failure = arg == null ? "" : arg; return result;
             case "reset":
                 if (files != null) for (File file : files) {

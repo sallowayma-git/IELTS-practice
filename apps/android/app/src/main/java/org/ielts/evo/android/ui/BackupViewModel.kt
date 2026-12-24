@@ -22,7 +22,7 @@ data class BackupUiState(val phase: BackupPhase = BackupPhase.IDLE, val fileName
 }
 
 class BackupViewModel(private val repository: BackupRepository, private val exporter: BackupExporter,
-    private val savedState: SavedStateHandle) : ViewModel() {
+    private val savedState: SavedStateHandle, private val operations: LearningDataCoordinator = LearningDataCoordinator()) : ViewModel() {
     private val interrupted = savedState.get<Boolean>("backupPending") == true
     private val mutableState = MutableStateFlow(if (interrupted) BackupUiState(phase = BackupPhase.FAILED,
         message = "上次导出已中断，请重新导出。若保存位置留下文件，请删除该不完整文件。", interrupted = true) else BackupUiState())
@@ -42,6 +42,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
 
     fun start() {
         if (mutableState.value.busy) return
+        if (!operations.claim("export")) return
         savedState["backupPending"] = true
         mutableState.value = BackupUiState(BackupPhase.PREPARING, message = "正在准备学习数据备份…")
         viewModelScope.launch {
@@ -51,6 +52,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
                 mutableState.value = BackupUiState(BackupPhase.PICKER_READY, backup.displayName, backup.id, "请选择备份保存位置。")
             } catch (error: Exception) {
                 savedState["backupPending"] = false
+                operations.release("export")
                 if (error is CancellationException) throw error
                 mutableState.value = BackupUiState(BackupPhase.FAILED, message = "备份无法准备，请重试。已保存的学习数据未改变。")
             }
@@ -95,6 +97,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
                 }
                 prepared = null
                 savedState["backupPending"] = false
+                operations.release("export")
             }
             mutableState.value = result
         }
@@ -103,12 +106,14 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
     override fun onCleared() {
         // A picker can outlive a finished Activity. Never retain its private archive.
         prepared?.file?.delete()
+        operations.release("export")
         super.onCleared()
     }
 
-    class Factory(private val repository: BackupRepository, private val exporter: BackupExporter) : ViewModelProvider.Factory {
+    class Factory(private val repository: BackupRepository, private val exporter: BackupExporter,
+        private val operations: LearningDataCoordinator = LearningDataCoordinator()) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
-            BackupViewModel(repository, exporter, extras.createSavedStateHandle()) as T
+            BackupViewModel(repository, exporter, extras.createSavedStateHandle(), operations) as T
     }
 }

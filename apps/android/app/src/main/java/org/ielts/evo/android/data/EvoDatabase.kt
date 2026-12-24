@@ -43,6 +43,12 @@ data class AttemptSummary(val id: String, val assetId: String, val title: String
 
 @Dao
 interface ReadingDao {
+    @Query("DELETE FROM drafts")
+    suspend fun clearDrafts()
+
+    @Query("DELETE FROM attempts")
+    suspend fun clearAttempts()
+
     @Query("SELECT * FROM drafts ORDER BY assetId")
     suspend fun backupDrafts(): List<DraftEntity>
 
@@ -79,6 +85,7 @@ interface ReadingDao {
 
 @Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class], version = 2, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
+    val operations = LearningDataCoordinator()
     abstract fun readingDao(): ReadingDao
     abstract fun annotationDao(): AnnotationDao
 

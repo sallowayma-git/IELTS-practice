@@ -90,10 +90,10 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
 }
 
 @Composable
-fun SettingsScreen(state: EvoUiState, model: EvoViewModel, backups: BackupViewModel) {
+fun SettingsScreen(state: EvoUiState, model: EvoViewModel, backups: BackupViewModel, restores: RestoreViewModel) {
     LazyColumn(Modifier.fillMaxSize().testTag("settings-list"), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { Eyebrow("MAKE IT YOURS"); Spacer(Modifier.height(12.dp)); Text("显示与关于", style = MaterialTheme.typography.headlineLarge) }
-        item { BackupControls(backups) }
+        item { BackupControls(backups, restores) }
         item {
             Text("外观", style = MaterialTheme.typography.titleMedium)
             listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (value, label) ->

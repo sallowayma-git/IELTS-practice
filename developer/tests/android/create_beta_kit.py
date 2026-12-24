@@ -9,14 +9,14 @@ from build_info import apk_integrity, sha256
 from upgrade_support import baselines, validate_target, write_json
 
 DEVICE_COUNTS = {
-    "android-device-26-baseline/phone": 53,
-    "android-device-26-phone/adaptation": 5,
-    "android-device-37.0-baseline/phone": 53,
-    "android-device-37.0-baseline/large-font": 4,
-    "android-device-37.0-baseline/tablet": 4,
-    **{f"android-device-37.0-{name}/adaptation": 6 if name == "boundary" else 5
+    "android-device-26-baseline/phone": 73,
+    "android-device-26-phone/adaptation": 6,
+    "android-device-37.0-baseline/phone": 73,
+    "android-device-37.0-baseline/large-font": 5,
+    "android-device-37.0-baseline/tablet": 5,
+    **{f"android-device-37.0-{name}/adaptation": 7 if name == "boundary" else 6
        for name in ("phone", "compact", "compact-large-font", "tablet", "tablet-large-font", "boundary")},
-    **{f"android-device-37.0-{name}/adaptation": 6
+    **{f"android-device-37.0-{name}/adaptation": 7
        for name in ("physical-tablet", "physical-tablet-large-font")},
 }
 
@@ -35,11 +35,15 @@ def verified_reports(upgrade_root, device_root, metadata):
             raise ValueError("Missing, failed or mismatched upgrade evidence")
         commands = report.get("commands", [])
         required = {"seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui"}
+        if key[1] == "p3-beta3":
+            required |= {"export-in-original-beta3", "restore-original-beta3-export", "restart-original-beta3-restore"}
+            if not report.get("original_backup_restart", {}).get("passed"):
+                raise ValueError("Original beta.3 export restoration and restart evidence is required")
         if not commands or not all(item["passed"] for item in commands) or not required.issubset({item["name"] for item in commands}):
             raise ValueError("Upgrade report has failed or missing executed checks")
         upgrades[key] = report
     if len(upgrades) != 2 * len(baselines()["baselines"]):
-        raise ValueError("All eight passing API/baseline upgrade reports are required")
+        raise ValueError("All ten passing API/baseline upgrade reports are required")
     devices = {}
     for path in Path(device_root).rglob("device-report.json"):
         relative = path.relative_to(device_root).as_posix()
@@ -51,6 +55,15 @@ def verified_reports(upgrade_root, device_root, metadata):
         report = json.loads(path.read_text(encoding="utf-8"))
         checks = report.get("checks", [])
         tests = [check for check in checks if "expected_tests" in check]
+        if key.endswith("baseline/phone"):
+            for stage in ("reading", "transaction", "committed"):
+                interrupted = [check for check in checks if check.get("name") == f"restore-{stage}-interruption"]
+                restarted = [check for check in tests if check.get("name") == f"restore-{stage}-restart"]
+                if (len(interrupted) != 1 or interrupted[0].get("checkpoint_observed") != stage or
+                        not interrupted[0].get("process_stopped") or not interrupted[0].get("intentionally_interrupted") or
+                        interrupted[0].get("junit_pass") is not False or len(restarted) != 1 or
+                        restarted[0].get("expected_tests") != 1):
+                    raise ValueError("Observed process interruption and independent restart checks are required")
         if (not report.get("passed") or report.get("device_kind") != "emulator" or report.get("build") != metadata or
                 not checks or not all(check["passed"] for check in checks) or
                 sum(check["expected_tests"] for check in tests) != DEVICE_COUNTS[key] or
@@ -102,7 +115,7 @@ def main():
         "Read RELEASE_NOTES.md and UPGRADE.md before updating. Verify SHA256SUMS. "
         "This package uses the existing authorized internal preview certificate. "
         "The application APK is the exact tested APK; it is not rebuilt during packaging.\n\n"
-        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions and eight real APK upgrade paths. "
+        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions and ten real APK upgrade paths. "
         "Physical-device and main integration acceptance are recorded separately. "
         "The included run_device_checks.py is a Python dependency; never run its clearing tests on a physical device.\n\n"
         "Actions artifacts are retained for 90 days. Keep a local copy for later verification. "

@@ -43,9 +43,9 @@ class RoomReadingRepository(
         }.assets.also { cachedAssets = it }
     }
 
-    override suspend fun openDraft(assetId: String): PracticeSession {
+    override suspend fun openDraft(assetId: String): PracticeSession = database.operations.write {
         val asset = assets().single { it.id == assetId }
-        return database.withTransaction {
+        database.withTransaction {
             dao.draft(assetId)?.let { row ->
                 return@withTransaction PracticeSession(EvoJson.decodeFromString(row.assetJson), EvoJson.decodeFromString(row.draftJson))
             }
@@ -57,17 +57,17 @@ class RoomReadingRepository(
     }
 
     override suspend fun saveDraft(draft: Draft) {
-        database.withTransaction {
+        database.operations.write { database.withTransaction {
             // A delayed autosave from a completed session must never recreate it.
             if (dao.attempt(draft.id) != null) return@withTransaction
             val current = requireNotNull(dao.draft(draft.assetId)) { "Draft is unavailable" }
             require(current.draftId == draft.id) { "Draft was replaced" }
             if (current.revision > draft.revision) return@withTransaction
             check(dao.updateDraft(draft.assetId, draft.id, EvoJson.encodeToString(draft), draft.revision, Instant.now().toString()) == 1)
-        }
+        } }
     }
 
-    override suspend fun submit(draft: Draft): Attempt = database.withTransaction {
+    override suspend fun submit(draft: Draft): Attempt = database.operations.write { database.withTransaction {
         dao.attempt(draft.id)?.let { return@withTransaction EvoJson.decodeFromString(it.attemptJson) }
         val row = requireNotNull(dao.draft(draft.assetId)) { "Draft is unavailable" }
         require(row.draftId == draft.id && row.revision <= draft.revision) { "A newer draft exists" }
@@ -80,7 +80,7 @@ class RoomReadingRepository(
             result.correct, result.total, draft.durationMs, EvoJson.encodeToString(attempt)))
         dao.removeDraft(draft.id)
         attempt
-    }
+    } }
 
     override suspend fun attempt(id: String): Attempt = EvoJson.decodeFromString(
         requireNotNull(dao.attempt(id)) { "Attempt is unavailable" }.attemptJson,
@@ -89,9 +89,9 @@ class RoomReadingRepository(
     override suspend fun deleteAttempts(ids: Set<String>): Int {
         if (ids.isEmpty()) return 0
         // Stay below older SQLite bind limits, with one commit for every batch.
-        return database.withTransaction {
+        return database.operations.write { database.withTransaction {
             ids.chunked(900).sumOf { dao.deleteAttempts(it) }
-        }
+        } }
     }
 
     companion object {

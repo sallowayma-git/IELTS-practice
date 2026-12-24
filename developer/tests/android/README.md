@@ -1,16 +1,19 @@
 # Android verification
 
-P3-01 adds the [version-1 backup contract](BACKUP_FORMAT.md), 11 JVM backup tests
-(25 JVM tests total), three Room snapshot tests, four export-state tests and three
-UI tests. The test-only DocumentsProvider exercises the real system picker and
-open/read/corruption failures; stream tests additionally cover write and close
-failures. It is packaged only in the instrumentation APK. Every device profile
-checks backup controls, including rotation, dark appearance and enlarged text.
-The complete matrix now requires 162 device executions. Trusted beta.3 verification
-adds accepted beta.2 to the original-APK registry, for eight API/baseline paths.
-Upgrade repository checks also validate an export without altering stored records.
+P3-02 implements the [version-1 backup contract](BACKUP_FORMAT.md) for preview and
+complete restoration. The JVM gate requires 39 tests, including bounded import,
+fixed P3-01 fixtures and write coordination. Device coverage adds five restore
+repository tests, six restore-state tests and three real picker/confirmation UI tests.
+The test-only DocumentsProvider exercises provider failures and is packaged only
+in the instrumentation APK. Every profile checks export and restore controls with
+rotation, dark appearance and enlarged text. The complete matrix requires **213
+device executions** plus six intentionally interrupted processes (not JUnit passes).
+Trusted beta.4 verification retains the four earlier original-APK baselines and adds
+accepted beta.3, for **ten API/baseline paths**. Its original distributed APK/test APK
+exports a real document before upgrade; the candidate selects, previews, restores
+and verifies that document after restart. Historical APKs are never rebuilt.
 `verify_backup.py FILE.zip` independently verifies a saved archive and prints only
-aggregate metadata, never learning-data contents. P3-01 results belong in its own
+aggregate metadata, never learning-data contents. P3-02 results belong in its own
 report directory; older reports retain their original version and test counts.
 
 Content checks require only Python's standard library. Kotlin unit and Android instrumented sources live here and are attached to the app module through Gradle source sets.
@@ -30,9 +33,9 @@ python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk
 
 Run the same command on API 37. Use an AOSP `default;x86_64` image with a Pixel 6 hardware profile, a 1080 x 2400 screen and 420 dpi. The runner requires root on this disposable emulator to disable all non-loopback network interfaces, and checks that no default route remains. For enlarged text, add `--large-font-only` (200% font scale). For a wide window, configure a 1600 x 1200 screen at 160 dpi and use `--tablet-only`. Outputs include individual logs, a machine-readable device report and screenshots. Do not run the persistence `seed` and `verify` tests as an unordered class suite: the runner deliberately invokes them in separate processes in the required order.
 
-The GitHub Actions Android workflow runs content checks, JVM tests, Lint and both APK builds, then runs API 26/API 37 device jobs, a 200% font case and a wide-window case. Build-report verification requires at least 14 executed JVM tests, including annotation-domain coverage, and rejects absent reports or skipped/failed unit tests. APKs, test reports and screenshots are uploaded as artifacts. Acceptance results and artifact hashes are recorded after the corresponding checks finish.
+The GitHub Actions Android workflow runs content checks, JVM tests, Lint and both APK builds, then runs API 26/API 37 device jobs, a 200% font case and a wide-window case. Build-report verification requires at least 39 executed JVM tests and rejects absent reports or skipped/failed unit tests. APKs, test reports and screenshots are uploaded as artifacts. Acceptance results and artifact hashes are recorded after the corresponding checks finish.
 
-The main device suite requires 48 tests per API: the existing 38 practice, annotation and history cases plus three backup repository, four backup ViewModel and three backup UI cases. Five separate invocations verify persistence per API: the original seed/reinstall verification and history seed/delete/restart sequence. The font and tablet profiles each execute four tests on API 37, covering practice, annotations, history and backup controls: **114 baseline instrumentation executions in total**.
+The main device suite requires 62 tests per API: the previous 48 plus 14 restore tests. Five separate invocations verify existing persistence journeys. Six more seed/restart invocations surround the three observed restore interruptions per API. The runner verifies a checkpoint, force-stops the live app, records the terminated instrumentation separately and requires a fresh process to compare every column and classify the operation marker. The transaction checkpoint nests the production replacement inside an uncommitted Room transaction; post-commit termination retains the journal. Each API baseline totals 73 passing tests. API 37 font and tablet profiles each run five tests: **156 baseline executions in total**.
 
 P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phone`, `compact`,
 `compact-large-font`, `tablet`, `tablet-large-font`, and `boundary`. Each executes
@@ -43,8 +46,8 @@ actual single/dual-pane transitions. P2-07 adds `physical-tablet` and
 Both run the four adaptation journeys plus the pane-transition case,
 asserting the effective landscape window, simultaneous panes despite less than
 480 dp of remaining reading height, retained scroll positions and focused input.
-The complete matrix executes **162 tests** (114 baseline plus 48 adaptation
-executions). Each adaptation profile also checks backup controls. Font scale, physical rotation,
+The complete matrix executes **213 tests** (156 baseline plus 57 adaptation
+executions). Each adaptation profile also checks export and restore controls. Font scale, physical rotation,
 keyboard visibility, retained input and question targets are asserted; native
 annotation editors run in both orientations and light/dark appearance.
 
