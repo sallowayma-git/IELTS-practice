@@ -8,7 +8,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import build_info
 import create_beta_kit
@@ -22,6 +22,17 @@ SCHEMAS = Path(__file__).resolve().parents[3] / "apps/android/app/schemas/org.ie
 
 
 class UpgradeTests(unittest.TestCase):
+    def test_physical_ui_rejects_stale_hierarchy_after_failed_dump(self):
+        adb = Mock()
+        adb.run.return_value = "ERROR: could not get idle state."
+        with self.assertRaisesRegex(ValueError, "refusing to reuse"):
+            verify_physical_upgrade_ui.Ui(adb).tree()
+        self.assertEqual(1, adb.run.call_count)  # Never read the stale XML file.
+        adb.reset_mock()
+        adb.run.side_effect = ["UI hierchary dumped to: /sdcard/evo-p205-ui.xml", '<hierarchy rotation="0"/>']
+        self.assertEqual("0", verify_physical_upgrade_ui.Ui(adb).tree().get("rotation"))
+        self.assertEqual(2, adb.run.call_count)
+
     def test_physical_ui_selects_an_annotated_content_snapshot(self):
         asset = {"id": "article", "passage": ["original"]}
         revised = {"id": "article", "passage": ["changed"]}
