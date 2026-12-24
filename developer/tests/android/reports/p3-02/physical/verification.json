@@ -1,0 +1,66 @@
+{
+  "device_kind": "physical",
+  "model": "HONOR ELN-W09",
+  "date": "2026-12-24",
+  "passed": true,
+  "baseline": {
+    "source_commit": "a92578db8b0e08837a47dfac03530e51031d6139",
+    "version_name": "0.2.0-beta.3",
+    "version_code": 4,
+    "apk_sha256": "4e1c5ce851880be60d286171b85f4f9a8b93ce99fca0519ac1d55150fef4e191"
+  },
+  "candidate": {
+    "source_commit": "d06cf49db71b16c5fa3982eaafc7e16d8069bd08",
+    "version_name": "0.2.0-beta.4",
+    "version_code": 5,
+    "apk_sha256": "deec883babc89e9a8a93ad3d87030b83d9f8683dc1d2b48f3ee490b02b5a1a7e",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51538991869"
+  },
+  "physical_install_source_commit": "36c431c9610d7a65cd37de3683d690425d37d72a",
+  "candidate_byte_identical_to_installed_apk": true,
+  "archive_sha256": "64ef22832502679d1effe8784ec513a7bcd9616198de2e42b2f74c333a7b737d",
+  "stopped_baseline": {
+    "room_version": 2,
+    "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+    "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+    "tables": {
+      "drafts": {
+        "rows": 4,
+        "sha256": "f2137351ed1614ffe31be76dfda54c47e2d70c9ddc56ccb2ad326d8e6fe81d54"
+      },
+      "attempts": {
+        "rows": 5,
+        "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+      },
+      "annotation_versions": {
+        "rows": 1,
+        "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+      },
+      "annotations": {
+        "rows": 2,
+        "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+      }
+    }
+  },
+  "checks": {
+    "original_export_matches_stopped_database": true,
+    "export_preserved_every_column_and_preferences": true,
+    "preserving_upgrade": true,
+    "upgrade_restart": true,
+    "preview_beta3_and_four_counts": true,
+    "preview_both_orientations": true,
+    "cancel_after_confirmation_preserved_every_column_and_preferences": true,
+    "confirmed_same_source_restore": true,
+    "restore_preserved_every_column_and_preferences": true,
+    "restore_restart_preserved_every_column_and_preferences": true,
+    "portrait-draft-reopened": true,
+    "portrait-history-reopened": true,
+    "portrait-annotations-reopened": true,
+    "landscape-draft-reopened": true,
+    "landscape-history-reopened": true,
+    "landscape-annotations-reopened": true
+  },
+  "ui_journey_note": "Exact four-table and preference comparisons precede reopening practice. The later UI journey verifies immutable history/version/annotation rows, draft identity, original asset JSON, answers and marks; practice timers, revisions and scroll state may legitimately advance.",
+  "privacy": "Raw databases, WAL/SHM, preferences, archives, device identity and UI captures remain in ignored local artifacts. This report publishes aggregate counts, hashes and outcomes only."
+}

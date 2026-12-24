@@ -3,6 +3,8 @@
 The current internal beta candidate is **0.2.0-beta.4 (version code 5)**. Its package ID and
 authorized preview certificate remain unchanged. See the [P3-02 release notes](../../developer/tests/android/reports/p3-02/RELEASE_NOTES.md)
 and [upgrade and recovery procedure](../../developer/tests/android/reports/p3-02/UPGRADE.md).
+The [P3-02 review report](../../developer/tests/android/reports/p3-02/README.md)
+links the exact tested beta kit, automated matrix and sanitized HONOR evidence.
 
 Settings supports unencrypted learning-data backup export through the system document picker.
 The versioned ZIP retains drafts, immutable history, annotations and frozen content versions;

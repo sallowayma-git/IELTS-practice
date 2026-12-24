@@ -94,6 +94,8 @@ class RestoreUiTest {
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
     private fun screenshot(name: String) {
+        compose.waitForIdle()
+        device.waitForIdle()
         val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(directory, "restore-$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
