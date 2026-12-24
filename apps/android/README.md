@@ -1,6 +1,6 @@
 # Android internal stable reading
 
-The current internal stable delivery candidate is **0.2.0 (version code 7)**. It
+The current internal stable distribution is **0.2.0 (version code 7)**. It
 retains the Debug channel, package ID and authorized preview certificate.
 See the [P3-04 release notes](../../developer/tests/android/reports/p3-04/RELEASE_NOTES.md),
 [installation instructions](../../developer/tests/android/reports/p3-04/UPGRADE.md)

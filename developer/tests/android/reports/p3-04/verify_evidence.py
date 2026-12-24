@@ -58,7 +58,7 @@ def baseline_archive(path, name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--artifacts", type=Path, required=True, help="gh run download directory with artifact-name subdirectories")
+    parser.add_argument("--artifacts", type=Path, required=True, help="download_evidence.py output with retained original archives")
     parser.add_argument("--run", type=int, required=True)
     parser.add_argument("--lifecycle-run", type=int, required=True)
     parser.add_argument("--source", required=True, help="Exact full candidate source commit")
@@ -78,11 +78,16 @@ def main():
     metadata = read(build / "reports/build-info.json")
     assert metadata == read(kit / "build-info.json")
     assert metadata["source_commit"] == args.source and metadata["ci_run"] == run["url"]
-    build_job = next(job for job in run["jobs"] if job["name"] == "build")
-    build_job_details = json.loads(gh("api", f"repos/{REPO}/actions/jobs/{build_job['databaseId']}"))
-    # A failed emulator can be rerun without rebuilding the successful APK.
-    # Bind provenance to the actual build job, not the workflow's latest attempt.
-    assert metadata["run_attempt"] == str(build_job_details["run_attempt"])
+    build_attempt = int(metadata["run_attempt"])
+    assert 1 <= build_attempt <= run["attempt"]
+    # GitHub copies successful jobs into a rerun's job listing with new IDs.
+    # Resolve the actual build attempt recorded in the immutable artifact.
+    attempt_jobs = json.loads(gh("api", f"repos/{REPO}/actions/runs/{args.run}/attempts/{build_attempt}/jobs?per_page=100"))["jobs"]
+    builds = [job for job in attempt_jobs if job["name"] == "build"]
+    assert len(builds) == 1
+    build_job = builds[0]
+    assert (build_job["run_id"], build_job["run_attempt"], build_job["head_sha"], build_job["conclusion"]) == (
+        args.run, build_attempt, args.source, "success")
     assert (metadata["version_name"], metadata["version_code"]) == ("0.2.0", 7)
     app = build / "outputs/apk/debug/app-debug.apk"
     test = build / "outputs/apk/androidTest/debug/app-debug-androidTest.apk"
@@ -117,7 +122,7 @@ def main():
     lint_counts = {name: sum(issue.get("severity") in levels for issue in lint.findall("issue"))
                    for name, levels in (("errors", ("Error", "Fatal")), ("warnings", ("Warning",)))}
     assert lint_counts["errors"] == 0
-    build_log = gh("api", f"repos/{REPO}/actions/jobs/{build_job['databaseId']}/logs")
+    build_log = gh("api", f"repos/{REPO}/actions/jobs/{build_job['id']}/logs")
     python_counts = [int(value) for value in re.findall(r"Ran (\d+) tests", build_log)]
     assert python_counts == [88] and "Reading pack verified: 12 passages, 160 questions" in build_log
     lifecycle = json.loads(gh("run", "view", str(args.lifecycle_run), "--repo", REPO,
@@ -213,6 +218,7 @@ def main():
         # spent queued/building before the individual artifact was uploaded.
         assert (datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))).total_seconds() >= 90 * 86400
     result = {"passed": True, "recorded_at": datetime.now(timezone.utc).isoformat(), "build": metadata,
+              "build_job": build_job["html_url"], "workflow_attempt": run["attempt"],
               "trusted_run": run["url"], "jobs": [{key: job[key] for key in ("name", "conclusion", "url")} for job in run["jobs"]],
               "reading_passages": 12, "reading_questions": 160, "android_python_tests": python_counts[0],
               "lifecycle_tests": 44, "lifecycle_run": lifecycle["url"],
