@@ -59,6 +59,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifacts", type=Path, required=True, help="gh run download directory with artifact-name subdirectories")
     parser.add_argument("--run", type=int, required=True)
+    parser.add_argument("--lifecycle-run", type=int, required=True)
     parser.add_argument("--source", required=True, help="Exact full candidate source commit")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -99,6 +100,14 @@ def main():
     lint_counts = {name: sum(issue.get("severity") in levels for issue in lint.findall("issue"))
                    for name, levels in (("errors", ("Error", "Fatal")), ("warnings", ("Warning",)))}
     assert lint_counts["errors"] == 0
+    build_job = next(job for job in run["jobs"] if job["name"] == "build")
+    build_log = gh("api", f"repos/{REPO}/actions/jobs/{build_job['databaseId']}/logs")
+    assert "Ran 80 tests" in build_log and "Reading pack verified: 12 passages, 160 questions" in build_log
+    lifecycle = json.loads(gh("run", "view", str(args.lifecycle_run), "--repo", REPO,
+                             "--json", "status,conclusion,headSha,jobs,url"))
+    assert (lifecycle["headSha"], lifecycle["status"], lifecycle["conclusion"]) == (args.source, "completed", "success")
+    lifecycle_job = next(job for job in lifecycle["jobs"] if job["name"] == "lifecycle-tests")
+    assert "Ran 44 tests" in gh("api", f"repos/{REPO}/actions/jobs/{lifecycle_job['databaseId']}/logs")
     device_tests, interruptions = 0, []
     for path in root.rglob("device-report.json"):
         report = read(path)
@@ -115,6 +124,7 @@ def main():
         report, folder = read(path), path.parent
         name, api = report["baseline"], report["device"]["sdk"]
         baseline_archive(folder.parent / "baseline", name)
+        assert sha256(folder / "logs/installed.apk") == metadata["apk_sha256"]
         states = {label: snapshot(folder / label) for label in ("before", "after", "restart", "roundtrip-export-source", "roundtrip-empty", "roundtrip-restored", "roundtrip-restart", "after-ui")}
         assert compare_snapshots(states["before"], states["after"]) == report["comparison"]
         assert compare_snapshots(states["before"], states["restart"]) == report["restart_comparison"]
@@ -144,6 +154,8 @@ def main():
         report, folder = read(path), path.parent
         baseline_archive(folder.parent.parent / "baseline", "p3-beta4")
         source_dir = folder.parent / "source"
+        assert sha256(source_dir / "logs/installed.apk") == metadata["apk_sha256"]
+        assert sha256(folder / "logs/installed.apk") == baselines()["baselines"]["p3-beta4"]["apk_sha256"]
         source = snapshot(source_dir / "database")
         before = snapshot(folder / "before")
         archive = source_dir / "candidate-export.zip"
@@ -165,6 +177,8 @@ def main():
         assert (datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))).total_seconds() >= 90 * 86400
     result = {"passed": True, "recorded_at": datetime.now(timezone.utc).isoformat(), "build": metadata,
               "trusted_run": run["url"], "jobs": [{key: job[key] for key in ("name", "conclusion", "url")} for job in run["jobs"]],
+              "reading_passages": 12, "reading_questions": 160, "android_python_tests": 80,
+              "lifecycle_tests": 44, "lifecycle_run": lifecycle["url"],
               "jvm": totals, "lint": lint_counts, "device_executions": device_tests, "devices": validation["devices"],
               "process_interruptions": interruptions, "upgrade_roundtrips": upgraded,
               "forward_file_compatibility": forwards, "reverse_file_compatibility": reverse,

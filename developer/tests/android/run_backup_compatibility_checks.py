@@ -34,11 +34,15 @@ class Picker:
         self.adb.run("picker-tap-observed-node", "shell", "input", "tap", (x1+x2)//2, (y1+y2)//2)
 
     def select(self):
-        root = self.find(lambda node: node.get("text") == "EVO backup tests", optional=True)
+        # Reopening DocumentsUI can expose the same provider name in its toolbar
+        # and breadcrumb. Only the navigation drawer's title is a root choice.
+        root_entry = lambda node: (node.get("text") == "EVO backup tests" and
+                                   node.get("resource-id") == "android:id/title")
+        root = self.find(root_entry, optional=True)
         if root is None:
             self.click(self.find(lambda node: node.get("content-desc", "").lower() in
                                  ("show roots", "open navigation drawer")))
-            root = self.find(lambda node: node.get("text") == "EVO backup tests")
+            root = self.find(root_entry)
         self.click(root)
         list_view = self.find(lambda node: node.get("content-desc") == "List view", optional=True)
         if list_view is not None:

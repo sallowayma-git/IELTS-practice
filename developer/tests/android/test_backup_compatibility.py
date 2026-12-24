@@ -86,3 +86,27 @@ class BackupCompatibilityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "ambiguous"):
                 picker.find(lambda node: True)
         adb.run.assert_not_called()
+
+    def test_reopened_picker_distinguishes_provider_titles_from_root_entry(self):
+        import xml.etree.ElementTree as ET
+        package = 'package="com.android.documentsui" bounds="[0,10][100,110]"'
+        reopened = ET.fromstring(f'''<hierarchy>
+            <node {package} text="EVO backup tests" resource-id=""/>
+            <node {package} text="EVO backup tests" resource-id="com.android.documentsui:id/breadcrumb_text"/>
+            <node {package} content-desc="Show roots"/>
+            <node {package} text="P3-03 compatibility.zip" resource-id="android:id/title"/>
+        </hierarchy>''')
+        drawer = ET.fromstring(f'''<hierarchy>
+            <node {package} text="EVO backup tests" resource-id=""/>
+            <node {package} text="EVO backup tests" resource-id="android:id/title"/>
+        </hierarchy>''')
+        adb = Mock()
+        picker = runner.Picker(adb)
+        clicks = []
+        def clicked(node):
+            clicks.append((node.get("text"), node.get("resource-id"), node.get("content-desc")))
+        with patch.object(picker.ui, "tree", side_effect=lambda: drawer if len(clicks) == 1 else reopened), \
+             patch.object(picker, "click", side_effect=clicked), patch.object(runner.time, "sleep"):
+            picker.select()
+        self.assertEqual([(None, None, "Show roots"), ("EVO backup tests", "android:id/title", None),
+                          ("P3-03 compatibility.zip", "android:id/title", None)], clicks)
