@@ -54,6 +54,7 @@ MOCK = r"""
     return ok([])
   }
   window.__TAURI_INTERNALS__ = {invoke, transformCallback: () => 1, unregisterCallback() {}}
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {unregisterListener() {}}
 })()
 """
 
@@ -66,8 +67,8 @@ def check_expressions(page, url):
     expect(page).to_have_url(re.compile(r"#/vocabulary\?.*mode=paraphrase"))
     expect(page).to_have_url(re.compile(r"tab=records"))
     surface = page.locator(".expressions")
-    summaries = surface.locator("details > summary")
-    answers = surface.locator("details > p")
+    summaries = surface.locator("#paraphrase-panel-records details > summary")
+    answers = surface.locator("#paraphrase-panel-records details > p")
     expect(summaries).to_have_count(20)
     expect(answers).to_have_count(0)
     assert page.evaluate("expressionTest.calls") == [["vocab_expression_history", {"limit": 20, "offset": 0}]]
@@ -92,8 +93,16 @@ def check_expressions(page, url):
     expect(answers).to_have_count(0)
     assert page.evaluate("expressionTest.calls.at(-1)[1].offset") == 20
     surface.get_by_role("tab", name="Practice").click()
-    surface.get_by_role("button", name="Vocabulary by passage").click()
+    meanings = surface.get_by_role("button", name="Meanings by passage", exact=True)
+    meanings.click()
+    expect(meanings).to_have_attribute("aria-pressed", "true")
+    expect(surface.get_by_text("Pick the right meaning of the word", exact=False)).to_be_visible()
+    expect(surface.get_by_text("means the same", exact=False)).to_have_count(0)
     surface.get_by_role("button", name="Paraphrases").click()
+    # The practice range starts closed and says how much it covers.
+    scope = surface.locator("details.pp__scope")
+    expect(scope).not_to_have_attribute("open", "")
+    expect(scope.locator("summary")).to_contain_text("Everything · 4 items")
     level = surface.get_by_role("combobox", name="Passage difficulty")
     level.select_option("advanced")
     locale("zh-CN")
@@ -134,21 +143,40 @@ def check_expressions(page, url):
     assert calls.count("vocab_expressions") == 3
     assert "full-history" not in calls
     check_paraphrase_activity(page, surface)
+    check_history_section(page, url)
 
     # Cold start from the word list. The passage link must work even when
     # restoring the independent review session has not finished.
-    page.locator('[data-tour="nav-sub-words"]').click()
-    expect(page).to_have_url(re.compile(r"#/vocabulary\?view=words$"))
+    page.goto(f"{url}/#/vocabulary?view=words")
     page.reload()
     page.wait_for_function("() => !!window.expressionTest?.resumeSession")
     locale("en-US")
     page.locator(".wordbook-controls > summary").click()
     page.get_by_role("link", name="Practise word meanings by passage").click()
-    heading = surface.get_by_role("heading", name="Vocabulary by passage")
-    expect(heading).to_be_visible()
+    meanings = surface.get_by_role("button", name="Meanings by passage", exact=True)
+    expect(meanings).to_have_attribute("aria-pressed", "true")
     page.evaluate("expressionTest.resumeSession()")
     expect(page.locator('[data-tour="vocabulary-settings"]')).to_be_enabled()
-    expect(heading).to_be_visible()
+    expect(meanings).to_have_attribute("aria-pressed", "true")
+
+
+def check_history_section(page, url):
+    page.goto(f"{url}/#/history?section=expressions")
+    page.evaluate("import('/src/i18n/index.js').then(m => m.applyUiLocale('zh-CN'))")
+    tabs = page.locator('[data-tour="history-sections"] [data-history-section]')
+    expect(tabs).to_have_count(5)
+    assert tabs.evaluate_all("nodes => nodes.map(node => node.dataset.historySection)") == [
+        "records", "mistake-book", "review", "expressions", "dashboard"
+    ]
+    expect(page.locator('[data-history-section="expressions"]')).to_have_attribute("aria-current", "page")
+    expect(page.locator(".history-page h1")).to_have_text("专项训练记录")
+    expect(page.locator("[data-history-calendar]")).to_be_visible()
+    report = page.locator(".expression-reports")
+    expect(report.locator("details > summary")).to_have_count(20)
+    expect(report.locator("h2")).to_have_count(0)
+    page.locator('[data-history-section="records"]').click()
+    expect(page).to_have_url(re.compile(r"#/history$"))
+    expect(report).to_have_count(0)
 
 
 def check_paraphrase_activity(page, surface):
@@ -156,7 +184,8 @@ def check_paraphrase_activity(page, surface):
     records = surface.get_by_role("tab", name="Records")
     words = page.locator('[data-tour="nav-sub-words"]')
     options = surface.locator(".options button")
-    summaries = surface.locator("details > summary")
+    paraphrase = page.locator('[data-tour="nav-sub-paraphrase"]')
+    summaries = surface.locator("#paraphrase-panel-records details > summary")
     writes = page.evaluate("expressionTest.writes.length")
 
     practice.click()
@@ -183,8 +212,17 @@ def check_paraphrase_activity(page, surface):
     words.click()
     page.locator(".vwords__search").press_sequentially("abcd")
     page.clock.fast_forward(35_000)
-    page.locator('[data-tour="nav-sub-study"]').click()
+    paraphrase.click()
     expect(options.first).to_be_visible()
+    expect(options.first).to_be_enabled()
+
+    # Another mode keeps the round, stops its timer and ignores its keys.
+    page.locator('[data-tour="nav-sub-study"]').click()
+    expect(page).to_have_url(re.compile(r"mode=review"))
+    expect(options.first).to_be_hidden()
+    page.keyboard.press("a")
+    page.clock.fast_forward(35_000)
+    paraphrase.click()
     expect(options.first).to_be_enabled()
     assert page.evaluate("expressionTest.writes.length") == writes
 
@@ -193,10 +231,10 @@ def check_paraphrase_activity(page, surface):
     page.keyboard.press("a")
     retry = surface.get_by_role("button", name="Try saving again")
     expect(retry).to_be_visible()
-    words.click()
-    expect(page).to_have_url(re.compile(r"#/vocabulary$"))
-    expect(page.locator(".vocabulary-mode button")).to_have_count(3)
-    expect(page.locator(".vocabulary-mode button").nth(1)).to_be_disabled()
+    for entry in (words, page.locator('[data-tour="nav-sub-dictation"]')):
+        entry.click()
+        expect(page).to_have_url(re.compile(r"#/vocabulary\?.*mode=paraphrase"))
+        expect(paraphrase).to_have_attribute("aria-current", "page")
     retry.click()
     expect(retry).to_have_count(0)
     assert page.evaluate("expressionTest.writes.length") == writes + 1
@@ -210,10 +248,10 @@ def check_paraphrase_activity(page, surface):
     practice.click()
     records.click()
     expect(summaries.first).to_contain_text("Multiple choice")
-    expect(surface.locator("details[open]")).to_have_count(0)
+    expect(surface.locator("#paraphrase-panel-records details[open]")).to_have_count(0)
     assert page.evaluate("expressionTest.writes.length") == writes + 1
 
     words.click()
     page.locator(".wordbook-controls > summary").click()
     page.get_by_role("link", name="Practise word meanings by passage").click()
-    expect(surface.get_by_role("heading", name="Vocabulary by passage")).to_be_visible()
+    expect(surface.get_by_role("button", name="Meanings by passage", exact=True)).to_have_attribute("aria-pressed", "true")

@@ -46,8 +46,9 @@ def open_custom_flow(page):
     page.goto(f"{BASE_URL}/#/?view=overview", wait_until="networkidle")
     page.wait_for_selector("[data-practice-reading-home][data-library-ready]")
     page.locator("[data-action='start-suite-mode']").click()
-    page.locator('#suite-frequency-scope').select_option("custom")
+    page.locator('[data-suite-method="custom"]').click()
     page.locator('[data-suite-flow-mode="classic"]').click()
+    page.locator('[data-suite-confirm]').click()
     page.wait_for_selector("#custom-suite-selection-bar")
 
 
@@ -97,15 +98,15 @@ def assert_geometry(name, geometry, filled_count, ready=False):
     chips = geometry["chips"]
     if len(chips) != 3 or sum(chip["filled"] for chip in chips) != filled_count:
         raise AssertionError(f"{name}: P1/P2/P3 progress state is incorrect")
-    for chip in chips:
-        chip_rect = chip["rect"]
-        if not chip_rect or chip_rect["left"] < bar["left"] - 1 or chip_rect["right"] > bar["right"] + 1:
-            raise AssertionError(f"{name}: selected-title chip escapes the workflow surface")
     if width <= 640:
-        if any(chip["whiteSpace"] != "normal" for chip in chips):
-            raise AssertionError(f"{name}: mobile chips do not wrap long titles")
-        if any(chip["rect"]["width"] < min(220, bar["width"] - 40) for chip in chips):
-            raise AssertionError(f"{name}: mobile chip column collapsed")
+        # Phones keep the bar short: one row of chips that scrolls sideways.
+        if len({round(chip["rect"]["top"]) for chip in chips}) != 1:
+            raise AssertionError(f"{name}: mobile chips are not on one scrolling row")
+    else:
+        for chip in chips:
+            chip_rect = chip["rect"]
+            if not chip_rect or chip_rect["left"] < bar["left"] - 1 or chip_rect["right"] > bar["right"] + 1:
+                raise AssertionError(f"{name}: selected-title chip escapes the workflow surface")
     if ready == geometry["confirmDisabled"]:
         raise AssertionError(f"{name}: confirm disabled state does not match suite readiness")
     for key in ("confirmRect", "cancelRect"):

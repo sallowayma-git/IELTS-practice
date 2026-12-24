@@ -54,8 +54,8 @@ VOCABULARY_MOCK = r"""
     ['vocabulary-active-list', 'all'],
     ['vocabulary-study-plan', { defaultMode: 'dictation' }],
     ['vocabulary-dictation-session', {
-      version: 1, sessionId: 'old-local-round', title: '已听写错词',
-      remaining: ['word-one'], missed: [], counts: { correct: 0, wrong: 0, skipped: 0 }
+      version: 2, sessionId: 'old-local-round', poolLabel: '已听写错词',
+      pool: { kind: 'dictationMistakes', listIds: [] }, queue: [{ itemId: 'word-one', copy: 0 }], index: 0
     }],
   ]);
   const word = { id: 'word-one', term: 'cedar', normalizedTerm: 'cedar', tags: [], definition: '雪松' };
@@ -71,6 +71,7 @@ VOCABULARY_MOCK = r"""
     return ok([]);
   };
   window.__TAURI_INTERNALS__ = { invoke, transformCallback: () => 1, unregisterCallback() {} };
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
 })();
 """
 
@@ -85,7 +86,7 @@ def check_overview(page, url):
     page.add_init_script(OVERVIEW_MOCK)
     page.goto(f"{url}/#/?view=overview")
     week = page.locator('[data-kpi="week"]')
-    date = page.locator('[data-practice-reading-home] .page-header-kicker')
+    date = page.locator('.library-workspace-header .page-header-kicker')
     latest = page.locator('[data-record-id="sunday"] .dash-record__time')
     expect(week.locator(".stat-label")).to_have_text("最近七天练习")
     expect(week.locator(".stat-value span").first).to_have_text("4")
@@ -130,19 +131,21 @@ def check_writing(page, url):
     page.add_init_script(WRITING_MOCK)
     page.goto(f"{url}/#/writing/simulation")
     expect(page.get_by_role("heading", name="写作全套模拟")).to_be_visible()
-    page.get_by_role("button", name="选择 Task 1 题目").click()
-    dialog = page.get_by_role("dialog", name="选择题目")
-    expect(dialog.locator(".picker-card").filter(has_text="A chart compares rail journeys")).to_be_visible()
+    page.get_by_role("link", name="组卷").click()
+    setup = page.get_by_role("dialog", name="写作组卷")
+    expect(setup).to_contain_text("Task 1 + Task 2，共 60 分钟")
+    setup.get_by_role("button", name="自己选").click()
+    setup.get_by_role("button", name="去选题").click()
+    expect(page.locator(".topic-card").filter(has_text="A chart compares rail journeys")).to_be_visible()
     switch_language(page, "en-US")
-    dialog = page.get_by_role("dialog", name="Choose a question")
-    expect(dialog.get_by_role("searchbox", name="Search questions", exact=True)).to_be_visible()
-    expect(dialog.get_by_role("combobox", name="Question category")).to_be_visible()
-    dialog.locator(".picker-card").filter(has_text="A chart compares rail journeys").click()
-    expect(page.get_by_text("A chart compares rail journeys", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Choose Task 2 question").click()
-    dialog = page.get_by_role("dialog", name="Choose a question")
-    dialog.locator(".picker-card").filter(has_text="Should schools teach practical skills?").click()
-    page.get_by_role("button", name="Start simulation").click()
+    expect(page.get_by_role("textbox", name="Search questions", exact=True)).to_be_visible()
+    # This window is compact: the category filter is behind the filter button.
+    page.locator("[data-library-filter-toggle]").click()
+    expect(page.get_by_role("combobox", name="Question category")).to_be_visible()
+    page.locator("[data-library-filter-done]").click()
+    for title in ("A chart compares rail journeys", "Should schools teach practical skills?"):
+        page.locator(".topic-card").filter(has_text=title).locator("[data-writing-suite-pick]").click()
+    page.locator("[data-custom-suite-confirm]").click()
     editor = page.get_by_role("textbox", name="Task 1 draft")
     editor.fill("Exercise text keeps its original language.")
     switch_language(page, "zh-CN")
@@ -176,15 +179,21 @@ def check_vocab_and_idictation(page, url):
     page.add_init_script(VOCABULARY_MOCK)
     page.goto(f"{url}/#/vocabulary")
     expect(page.get_by_role("heading", level=1, name="生词本")).to_be_visible()
-    expect(page.get_by_text("已听写错词 · 0 / 1")).to_be_visible()
+    # An unfinished round comes back behind the resume prompt, with its stored title.
+    page.get_by_role("button", name="继续", exact=True).click()
+    stage = page.locator("[data-dictation-stage]")
+    expect(stage.locator(".stage__title")).to_have_text("已听写错词")
+    expect(stage.locator(".stage__count")).to_have_text("0 / 1")
     switch_language(page, "en-US")
     expect(page.get_by_role("heading", level=1, name="Vocabulary")).to_be_visible()
     expect(page.get_by_role("heading", name="Local dictation")).to_be_visible()
-    expect(page.get_by_text("Words missed in dictation · 0 / 1", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Change word pool").click()
+    expect(stage.locator(".stage__count")).to_have_text("0 / 1")
+    stage.get_by_role("button", name="Back", exact=True).click()
     expect(page.get_by_label("Dictation word pool")).to_be_visible()
+    # Above the compact query the source filter and its provider rows are inline.
+    page.set_viewport_size({"width": 1440, "height": 900})
     page.evaluate("window.location.hash = '/listening'")
-    page.locator(".library-filters select").select_option("idictation")
+    page.locator("[data-library-source]").select_option("idictation")
     section = page.locator("[data-idictation-article]")
     section.get_by_role("button", name="Load IELTS intensive listening books").click()
     expect(section.get_by_text("原版书目", exact=True)).to_have_count(1)

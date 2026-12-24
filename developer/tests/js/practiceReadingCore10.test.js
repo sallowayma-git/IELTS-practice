@@ -60,14 +60,13 @@ function toPlain(value) {
 }
 
 function testReadingBrowsePanelSearchAndFilter() {
-  const { buildBrowseTitle, filterReadingAssets } = loadModule('apps/writing-vue/src/modules/practice-reading/browseFilters.js')
+  const { filterReadingAssets } = loadModule('apps/writing-vue/src/modules/practice-reading/browseFilters.js')
   const assets = [
     { id: 'p2-low-02', activity: 'reading', category: 'P2', title: 'Trees', difficulty: 'low' },
     { id: 'p1-high-01', activity: 'reading', category: 'P1', title: 'Tea History', difficulty: 'high', metadata: { dataKey: 'tea' } },
     { id: 'listen-01', activity: 'listening', category: 'P1', title: 'Audio', difficulty: 'high' }
   ]
 
-  assert.strictEqual(buildBrowseTitle('all', 'all'), '题库浏览')
   assert.deepStrictEqual(
     filterReadingAssets(assets, {
       keyword: 'tea',

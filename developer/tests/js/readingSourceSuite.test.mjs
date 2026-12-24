@@ -207,3 +207,50 @@ test('the suite overview hides scores only while a simulation is still running',
   suite.value = session('simulation', [0, 1, 2], 'completed')
   assert.match(api.formatPassageScore(entry), /9\/13/)
 })
+
+test('a whole-set submission asks before sending blank answers, and only then', async t_ => {
+  const previous = globalThis.window
+  t_.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous })
+  for (const [answer, auto, asked, sends] of [[false, false, 1, 0], [true, false, 1, 1], [false, true, 0, 1]]) {
+    const questions = []
+    globalThis.window = { confirm: message => { questions.push(message); return answer } }
+    const state = mixedFlow('simulation', [{ suite: session('simulation', [0, 1, 2], 'completed'), submitted: [], failed: null }])
+    let resumes = 0
+    Object.assign(state.options, { unansweredInSet: () => 4, getPracticeTimerSnapshot: () => ({ running: true }),
+      startPracticeTimer: () => resumes++ })
+    await state.flow.submitAnswers(false, auto)
+    assert.deepEqual(questions, Array(asked).fill(t('listening.suite-unanswered', { p0: 4 })))
+    assert.equal(state.sent.length, sends)
+    assert.equal(resumes, sends ? 0 : 1, 'a declined submission runs the clock again')
+    assert.equal(state.options.submitting.value, false)
+  }
+})
+
+test('blank answers are counted for an unsent whole set only', () => {
+  const page = read('views/PracticeReadingPage.vue')
+  const body = page.match(/^function unansweredInSet\([\s\S]*?^\}/m)[0]
+  const count = ({ flowMode = 'simulation', allowSubmitAll = false, sent = false, expired = false, whole = false }) =>
+    new Function('suiteSession', 'suiteSent', 'timerExpired', `${body}; return unansweredInSet`)(
+      vue.ref({ flowMode, allowSubmitAll, sequence: [{ status: 'submitted' }, { status: 'active' }, { status: 'pending' }],
+        workflow: { passages: [0, 1, 2].map(i => ({ questionCount: 13, answeredCount: i })) } }),
+      vue.ref(sent), vue.ref(expired))(whole)
+  assert.equal(count({}), 23)
+  assert.equal(count({ flowMode: 'classic', allowSubmitAll: true, whole: true }), 23)
+  assert.equal(count({ flowMode: 'classic' }), 0, 'a single passage is not asked about')
+  assert.equal(count({ sent: true }), 0)
+  assert.equal(count({ expired: true }), 0)
+})
+
+test('leaving reading goes to history, then the set, then the reading library', () => {
+  const page = read('views/PracticeReadingPage.vue')
+  const lines = page.slice(page.indexOf('const returnRoute ='), page.indexOf('const replaySessionId ='))
+  const exit = (history, suiteId) => {
+    const { returnRoute, returnLabel } = new Function('computed', 'historyBack', 'activeSuiteSessionId', 'vocabularySourceMode', 't',
+      `${lines}; return { returnRoute, returnLabel }`)(vue.computed, vue.ref(history), vue.ref(suiteId), vue.ref(false), t)
+    return [returnRoute.value, returnLabel.value]
+  }
+  assert.deepEqual(exit(null, ''), [{ name: 'PracticeLibrary' }, t('reading.back-to-the-reading-library')])
+  assert.deepEqual(exit(null, 'suite'),
+    [{ name: 'PracticeReadingSuite', params: { sessionId: 'suite' } }, t('reading.back-to-the-set')])
+  assert.deepEqual(exit('/history', 'suite'), ['/history', t('reading.back-to-history')])
+})

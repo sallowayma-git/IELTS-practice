@@ -220,6 +220,10 @@ def open_page(browser, name, width, height, mode):
     install_history_mock(page, spec["items"], statistics=WRITING_STATISTICS)
     page.goto(f"{BASE_URL}{spec['url']}", wait_until="networkidle")
     page.wait_for_selector(".history-page .history-row")
+    # The records page starts with the charts folded into one line.
+    assert page.locator(".history-trends.is-collapsed").count() == 1, f"{name}/{mode}: charts should start folded"
+    page.get_by_role("button", name="展开图表").click()
+    page.wait_for_selector(".history-trends [data-trend-scale] svg")
     page.wait_for_timeout(120)
     return page, errors
 

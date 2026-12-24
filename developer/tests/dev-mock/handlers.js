@@ -239,6 +239,28 @@ function questionStatistics(state) {
   return [...stats.values()]
 }
 
+function summaryStatistics(state, filters = {}) {
+  const totals = new Map()
+  for (const item of filterHistory(state.history.items, filters)) {
+    if (item.status !== 'completed') continue
+    const row = totals.get(item.activity)
+      || { activity: item.activity, count: 0, suites: 0, sum: 0, scored: 0, marks: 0, correct: 0, covered: 0 }
+    row.count += 1
+    if (item.id === item.suiteId) row.suites += 1
+    if (item.scoreValue != null) {
+      row.sum += Number(item.scoreValue)
+      row.scored += 1
+      if (item.correctCount != null && item.questionCount > 0) {
+        row.marks += item.questionCount
+        row.correct += item.correctCount
+        row.covered += 1
+      }
+    }
+    totals.set(item.activity, row)
+  }
+  return [...totals.values()]
+}
+
 function passageStatistics(state, filters = {}) {
   const categoryByAsset = new Map(
     (state.reading?.assets || []).map((asset) => [asset.id, String(asset.category || '').toUpperCase()])
@@ -1042,6 +1064,7 @@ export function createHandlers(state, host) {
     },
     history_writing_statistics: () => writingStatistics(state),
     history_question_statistics: ({ widget } = {}) => {
+      if (widget?.projection === 'summary') return summaryStatistics(state, widget?.filters)
       if (widget?.projection === 'passages') return passageStatistics(state, widget?.filters)
       if (widget?.projection === 'radar') return radarStatistics(state, widget?.filters)
       return questionStatistics(state)

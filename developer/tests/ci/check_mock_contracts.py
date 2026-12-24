@@ -39,6 +39,9 @@ SKILL_KEY_ALLOWLIST = {
     ("notebookWeekly.test.mjs", "writing.average"): "v3 weekly fact id emitted by weekly_report/project.rs, not a skill key",
     ("learnerSkillLabels.test.mjs", "reading.tfng.new_probe_kind"): "deliberate unknown sub-skill fallback (label humanising)",
     ("learnerSkillLabels.test.mjs", "writing.new_criterion"): "deliberate unknown writing criterion fallback (label humanising)",
+    ("librarySuiteSetup.test.mjs", "reading.replace"): "i18n message key for the set-building pick button, not a skill key",
+    ("librarySuiteSetup.test.mjs", "reading.selected"): "i18n message key for the set-building pick button, not a skill key",
+    ("practiceVueShell.test.js", "listening.listening"): "i18n message key for the listening library kicker, not a skill key",
 }
 # Wire keys are camelCase; these snake_case names are the pre-cutover shapes.
 # The lookahead skips Python annotations such as `attempt_id: str` in signatures.

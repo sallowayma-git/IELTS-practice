@@ -50,8 +50,9 @@ MOCK = r"""
 def check_listening_selection(page, width):
     page.locator("#listening-search").fill("missing")
     page.locator("[data-listening-suite-open]").click()
-    page.locator("#suite-frequency-scope").select_option("custom")
+    page.locator('[data-suite-method="custom"]').click()
     page.locator('[data-suite-flow-mode="classic"]').click()
+    page.locator("[data-suite-confirm]").click()
     bar = page.locator("[data-listening-suite-draft]")
     expect(bar.locator("strong")).to_contain_text("0/4")
     expect(page.locator("#listening-search")).to_have_value("")
@@ -95,9 +96,13 @@ def main():
                     source = disconnected.locator('select[aria-label="题源"]')
                     expect(source.locator('option[value="zjia-reading"]')).to_have_count(0)
                     connect = disconnected.get_by_role("link", name="前往设置连接账号")
+                    # The default 1280x720 window is compact: the source select is behind 筛选.
+                    disconnected.locator("[data-library-filter-toggle]").click()
                     for value in ("jiufen", "idictation", "idictation-exam"):
                         source.select_option(value)
                         expect(connect).to_be_visible()
+                    disconnected.locator("[data-library-filter-done]").click()
+                    expect(connect).to_be_visible()
                     connect.click()
                     expect(disconnected.locator("#settings-general")).to_be_visible()
                 disconnected.close()
@@ -119,9 +124,13 @@ def main():
                         else:
                             assert boxes[1]["top"] >= boxes[0]["bottom"]
                         if channel == "listening":
-                            expect(page.locator(".listening-library__filter").filter(has_text="场景")).to_have_count(0)
+                            expect(page.locator("[data-listening-category-filter]")).to_have_count(0)
                             expect(page.locator("[data-part=P4]")).to_have_count(1)
                             page.screenshot(path=str(REPORTS / f"listening-library-cards-{width}.png"), full_page=True)
+                        # Compact layouts keep the filters and sort behind the 筛选 button.
+                        filters = page.locator("[data-library-filter-toggle]")
+                        if filters.count():
+                            filters.click()
                         ranks = page.locator("[data-hotlist-tag]")
                         expect(ranks).to_have_count(2)
                         toggle = page.locator("[data-hotlist-filter]")
@@ -154,18 +163,18 @@ def main():
                         page.locator('select[aria-label="题源"]').select_option("all")
                         if channel == "reading":
                             expect(page.locator("[data-frequency-filter]")).to_have_count(3)
-                            page.locator('[data-frequency-filter="high"]').click()
+                            page.locator('[data-index-action="filter-frequency"]').select_option("high")
                         else:
-                            page.locator('.listening-library__filter').filter(has_text="频率").locator("select").select_option("high")
+                            page.locator("[data-listening-frequency-filter]").select_option("high")
                         expect(cards).to_have_count(0)
                         toggle.click()
                         expect(cards).to_have_count(1)
                         expect(cards).to_contain_text(f"Local {channel}")
                         if channel == "reading":
-                            expect(page.locator('[data-frequency-filter="high"]')).to_have_attribute("aria-pressed", "true")
-                            page.locator('[data-frequency-filter="high"]').click()
+                            expect(page.locator('[data-index-action="filter-frequency"]')).to_have_value("high")
+                            page.locator('[data-index-action="filter-frequency"]').select_option("all")
                         else:
-                            page.locator('.listening-library__filter').filter(has_text="频率").locator("select").select_option("all")
+                            page.locator("[data-listening-frequency-filter]").select_option("all")
                         toggle.click()
                         expect(cards).to_have_count(2)
                         expect(ranks).to_contain_text(["#1", "#3"])
@@ -174,6 +183,8 @@ def main():
                         assert geometry and geometry["x"] >= -1 and geometry["x"] + geometry["width"] <= width + 1
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{channel}/{width} overflows"
                         page.screenshot(path=str(REPORTS / f"jiufen-hotlist-{channel}-{width}.png"), full_page=True)
+                        if filters.count():
+                            page.locator("[data-library-filter-done]").click()
                         if channel == "listening":
                             check_listening_selection(page, width)
                         report.append({"channel": channel, "width": width, "status": "passed"})

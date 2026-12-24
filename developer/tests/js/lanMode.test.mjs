@@ -29,6 +29,8 @@ test('the nav catalog built in LAN mode has no settings entry', async () => {
     const lan = await import('../../../apps/writing-vue/src/config/nav-items.js?lan-mode')
     assert.equal(lan.NAV_ITEMS.some(item => item.key === 'settings'), false)
     assert.ok(lan.NAV_ITEMS.some(item => item.key === 'overview'))
+    const vocabulary = lan.NAV_ITEMS.find(item => item.key === 'vocabulary').sub.map(item => item.key)
+    assert.deepEqual(vocabulary, ['study', 'dictation', 'words'])
   } finally {
     delete globalThis.window
   }
@@ -51,7 +53,7 @@ test('on the desktop nothing is hidden, whatever the name', () => {
 test('in LAN mode idictation, bulk history, vocab restore and clear-list are hidden, the rest is not', () => {
   globalThis.window = { __LAN_MODE__: true }
   try {
-    for (const feature of ['idictation', 'history-bulk', 'vocab-restore', 'vocab-clear-list', 'agent-review', 'tour']) {
+    for (const feature of ['idictation', 'history-bulk', 'vocab-restore', 'vocab-clear-list', 'agent-review', 'tour', 'expressions']) {
       assert.equal(lan.lanHides(feature), true, feature)
     }
     assert.equal(lan.lanHides('something-else'), false)

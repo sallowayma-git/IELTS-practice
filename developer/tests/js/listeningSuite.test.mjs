@@ -56,7 +56,8 @@ test('a random listening suite opens the first part through the shared suite com
   const calls = host(t, startReply)
   const { suite, pushed, saved } = suiteStart()
   suite.openSelector()
-  await suite.selectFlow('simulation')
+  suite.dialogEvents['update:mode']('simulation')
+  await suite.submit()
   const sent = calls.filter(([command]) => command !== 'jiufen_is_connected')
   assert.deepEqual(sent.map(([command]) => command), ['suite_prepare', 'suite_start'])
   assert.deepEqual(sent[0][1].source, { activity: 'listening', selectionMode: 'random', selections: [] })
@@ -72,8 +73,10 @@ test('a random listening suite opens the first part through the shared suite com
 test('a picked listening suite sends the four selections in part order', async t => {
   const calls = host(t, startReply)
   const { suite } = suiteStart()
-  suite.scope.value = 'custom'
-  suite.selectFlow('classic')
+  suite.openSelector()
+  suite.method.value = 'custom'
+  suite.submit()
+  assert.equal(suite.open.value, false)
   for (const part of ['P3', 'P1', 'P4']) suite.pick(card(part, { title: part }))
   assert.equal(suite.ready.value, false)
   assert.equal(calls.length, 0)
@@ -90,7 +93,12 @@ test('a signed-out learner or an empty part blocks the suite with a reason', asy
   assert.equal(signedOut.blocker.value, t2('listening.suite-login-required'))
   const missing = suiteStart({ cards: [card('P1'), card('P3'), card('P2', { parts: ['P2', 'P3'] })] }).suite
   assert.match(missing.blocker.value, /P2 \/ P4/)
-  await missing.selectFlow('classic')
+  missing.openSelector()
+  await missing.submit()
+  assert.equal(missing.open.value, true, 'a blocked set stays in the dialog')
+  missing.method.value = 'custom'
+  missing.submit()
+  assert.equal(missing.draft.value, null)
   assert.equal(calls.length, 0)
 })
 

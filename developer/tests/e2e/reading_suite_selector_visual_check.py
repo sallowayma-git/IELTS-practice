@@ -228,7 +228,8 @@ def main():
                 assert_options(name, geometry)
                 assert_painted_surfaces(name, geometry)
                 page.locator('#suite-mode-selector-modal').evaluate(
-                    "async modal => { await Promise.all(modal.getAnimations({ subtree: true }).map(animation => animation.finished)); }"
+                    # A hover transition under the pointer may be cancelled, which rejects `finished`.
+                    "async modal => { await Promise.allSettled(modal.getAnimations({ subtree: true }).map(animation => animation.finished)); }"
                 )
                 page.screenshot(path=str(REPORT_DIR / f"reading-suite-selector-{name}-current.png"), animations="disabled")
 
@@ -254,10 +255,11 @@ def main():
                 page.locator('#suite-frequency-scope').select_option('high')
                 page.locator('#suite-source-scope').select_option('builtin')
                 page.locator('[data-suite-flow-mode="simulation"]').click()
+                page.locator('[data-suite-confirm]').click()
                 page.wait_for_url("**/#/reading/selector-p1?suiteSessionId=selector-suite*")
                 launch = page.evaluate("window.__suiteLaunchCommands")
                 if [call["command"] for call in launch] != ["suite_prepare", "suite_start"]:
-                    raise AssertionError(f"{name}: a mode click must prepare and start exactly once")
+                    raise AssertionError(f"{name}: confirming the setup must prepare and start exactly once")
                 if launch[1]["flowMode"] != "simulation" or any(
                     call["frequencyScope"] != "high" or call["sourceScope"] != "builtin" for call in launch
                 ):

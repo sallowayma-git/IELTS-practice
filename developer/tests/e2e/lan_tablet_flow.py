@@ -536,6 +536,11 @@ class Flow:
                 self.both_orientations(tablet, name)
             else:
                 tablet.shot(f"{name}-landscape")
+            if name == "history":
+                self.route(tablet, "/history?section=expressions", ".history-page")
+                require(tablet.page.locator('[data-history-section="expressions"]').count() == 0
+                        and tablet.page.locator('[data-history-section="records"][aria-current="page"]').count() == 1,
+                        "the tablet must hide expression records and fall back to practice records")
             fresh = tablet.console_errors[before:]
             self.notes.setdefault("pageErrors", {})[name] = fresh
             self.pass_(f"page.{name}", f"console errors: {len(fresh)}")

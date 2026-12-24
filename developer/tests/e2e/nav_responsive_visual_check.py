@@ -116,6 +116,10 @@ def read_geometry(page):
             navLabel: nav?.getAttribute('aria-label'),
             navDisplay: links ? getComputedStyle(links).display : '',
             navOverflowX: links ? getComputedStyle(links).overflowX : '',
+            linksScroll: links ? {
+              overflowing: links.scrollWidth > links.clientWidth + 1,
+              hinted: links.classList.contains('has-more-start') || links.classList.contains('has-more-end')
+            } : null,
             columns,
             visibleRows,
             itemGeometry,
@@ -164,20 +168,26 @@ def assert_geometry(case_name, route_name, expected_active, geometry):
         if len(current_sub) != 1 or current_sub[0]["href"] != expected_href:
             raise AssertionError(f"{case_name}/{route_name}: incorrect secondary aria-current state {current_sub}")
     bounds = geometry["linksBounds"]
-    for item in geometry["itemGeometry"]:
+    compact = width <= 1100 or geometry["viewport"][1] <= 800
+    # A compact bar scrolls sideways: every entry stays reachable, the current one is in view.
+    in_view = current if compact else geometry["itemGeometry"]
+    if len(geometry["visibleRows"]) != 1:
+        raise AssertionError(f"{case_name}/{route_name}: nav wrapped onto more than one row")
+    if compact and geometry["navOverflowX"] != "auto":
+        raise AssertionError(f"{case_name}/{route_name}: compact nav cannot scroll to every entry")
+    if compact and geometry["linksScroll"]["overflowing"] and not geometry["linksScroll"]["hinted"]:
+        raise AssertionError(f"{case_name}/{route_name}: compact nav does not hint at hidden entries")
+    for item in in_view:
         if item["left"] < bounds["left"] - 1 or item["right"] > bounds["right"] + 1:
             raise AssertionError(f"{case_name}/{route_name}: {item['label']} is hidden outside the nav")
+    for item in geometry["itemGeometry"]:
         if item["scrollWidth"] > item["clientWidth"] + 1:
             raise AssertionError(f"{case_name}/{route_name}: {item['label']} text is clipped")
     if geometry["documentScrollWidth"] > width + 1 or geometry["bodyScrollWidth"] > width + 1:
         raise AssertionError(f"{case_name}/{route_name}: page overflows: {json.dumps(geometry, ensure_ascii=False)}")
 
     if width <= 640:
-        # Each navigation entry stays visible and tappable on a single row.
-        if len(geometry["visibleRows"]) != 1:
-            raise AssertionError(f"{case_name}/{route_name}: compact nav wrapped or hid entries")
-        if geometry["navOverflowX"] != "visible":
-            raise AssertionError(f"{case_name}/{route_name}: compact nav still hides horizontal content")
+        # Each navigation entry stays tappable.
         if any(item["height"] < 43.5 for item in geometry["itemGeometry"]):
             raise AssertionError(f"{case_name}/{route_name}: compact nav touch target is below 44px")
     if geometry["navDisplay"] != "flex":
@@ -198,15 +208,17 @@ def assert_focus_visible(page, case_name, route_name):
             outlineStyle: active ? getComputedStyle(active).outlineStyle : '',
             outlineWidth: active ? getComputedStyle(active).outlineWidth : '',
             focusVisible: active?.matches(':focus-visible'),
-            containerOverflow: links ? getComputedStyle(links).overflow : ''
+            inView: Boolean(active && links)
+              && active.getBoundingClientRect().left >= links.getBoundingClientRect().left - 1
+              && active.getBoundingClientRect().right <= links.getBoundingClientRect().right + 1
           };
         }
         """
     )
     if not focus["focusVisible"] or "设置" not in focus["label"] or focus["outlineStyle"] == "none" or focus["outlineWidth"] == "0px":
         raise AssertionError(f"{case_name}/{route_name}: keyboard focus is not visible")
-    if page.viewport_size["width"] <= 640 and focus["containerOverflow"] != "visible":
-        raise AssertionError(f"{case_name}/{route_name}: focus ring can be clipped by compact nav")
+    if not focus["inView"]:
+        raise AssertionError(f"{case_name}/{route_name}: the focused entry stays scrolled out of the nav")
 
 
 def main():

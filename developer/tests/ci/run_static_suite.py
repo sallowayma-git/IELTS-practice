@@ -303,7 +303,7 @@ def registered_checks(run_command) -> list[dict[str, Any]]:
         ),
         run_command(
             "LAN tablet shim and mode gating",
-            ["node", "--test", "developer/tests/js/lanShim.test.mjs", "developer/tests/js/lanMode.test.mjs", "developer/tests/js/lanGatingStatic.test.mjs"],
+            ["node", "--test", "developer/tests/js/lanShim.test.mjs", "developer/tests/js/lanMode.test.mjs", "developer/tests/js/lanGatingStatic.test.mjs", "developer/tests/js/tabletAnnotation.test.mjs"],
         ),
         run_command(
             "Device sync names, management and refresh",
@@ -325,6 +325,7 @@ def registered_checks(run_command) -> list[dict[str, Any]]:
             "Reading drag keyboard behavior",
             ["node", "developer/tests/js/readingDragSelection.test.mjs"],
         ),
+        run_command("Reading tablet touch drag", ["node", "--test", "developer/tests/js/readingTouchDrag.test.mjs"]),
         run_command(
             "Reading unified checkbox answers",
             ["node", "developer/tests/js/readingUnifiedCheckbox.test.mjs"],
