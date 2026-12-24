@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Export in the candidate, then restore unchanged bytes in a fresh original beta.4."""
+"""Export in the candidate, then restore unchanged bytes in a fresh original receiver."""
 import argparse
 import json
 from pathlib import Path
 import re
 import time
 
-from backup_compatibility import read_export, transfer_export, verify_export
+from backup_compatibility import RESTORE_BASELINES, read_export, transfer_export, verify_export
 from upgrade_support import (Adb, PACKAGE, baselines, compare_snapshots, database_snapshot,
                              snapshot_summary, validate_baseline, validate_target, write_json)
 from verify_physical_upgrade_ui import Ui
@@ -76,7 +76,7 @@ def restore_original(args, adb, report):
     source_report = json.loads((args.source / "source-report.json").read_text(encoding="utf-8"))
     source = database_snapshot(args.source / "database")
     metadata = json.loads(args.build_info.read_text(encoding="utf-8"))
-    validate_target(args.apk, metadata, 5, args.test_apk)
+    validate_target(args.apk, metadata, max(spec["version_code"] for spec in baselines()["baselines"].values()), args.test_apk)
     if (not source_report.get("passed") or source_report.get("build") != metadata or
             source_report.get("device", {}).get("sdk") != report["device"]["sdk"] or
             not source_report.get("commands") or not all(row["passed"] for row in source_report["commands"])):
@@ -85,11 +85,12 @@ def restore_original(args, adb, report):
     export = verify_export(archive, source, metadata)
     if source_report["export"] != export:
         raise ValueError("Original export evidence or archive changed after collection")
-    spec = validate_baseline("p3-beta4", args.baseline_apk, args.baseline_test_apk)
-    report.update(source_build=metadata, receiver_baseline="p3-beta4", receiver_build=spec,
-                  direction="candidate-to-p3-beta4", source_report=source_report, source_export=export)
+    receiver = args.receiver_baseline
+    spec = validate_baseline(receiver, args.baseline_apk, args.baseline_test_apk)
+    report.update(source_build=metadata, receiver_baseline=receiver, receiver_build=spec,
+                  direction="candidate-to-" + receiver, source_report=source_report, source_export=export)
     report["installed_receiver"] = fresh_install(adb, args.baseline_apk, args.baseline_test_apk, spec["apk_sha256"])
-    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android.ProcessPersistenceTest#seed", "p3-beta4")
+    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android.ProcessPersistenceTest#seed", receiver)
     report["transferred_archive_sha256"] = transfer_export(adb, archive)
     ui = Ui(adb)
     adb.launch()
@@ -122,7 +123,7 @@ def restore_original(args, adb, report):
         ui.expect("确认完整覆盖学习数据？")
 
     preview()
-    adb.screenshot("original-beta4-confirmation")
+    adb.screenshot(receiver + "-confirmation")
     ui.click("返回核对")
     ui.click("取消恢复", scroll=True)
     ui.expect("已取消恢复")
@@ -131,7 +132,7 @@ def restore_original(args, adb, report):
     preview()
     ui.click("确认覆盖并恢复")
     ui.expect("学习数据已完整恢复")
-    adb.screenshot("original-beta4-restored")
+    adb.screenshot(receiver + "-restored")
     adb.stop()
     restored = adb.snapshot(args.output / "restored")
     expected = dict(source, preferences_sha256=before["preferences_sha256"])
@@ -189,6 +190,7 @@ def main():
         for field in ("apk", "test-apk", "build-info", "output"):
             stage.add_argument("--" + field, type=Path, required=True)
         if name == "restore":
+            stage.add_argument("--receiver-baseline", choices=RESTORE_BASELINES, default="p3-beta4")
             for field in ("source", "baseline-apk", "baseline-test-apk"):
                 stage.add_argument("--" + field, type=Path, required=True)
     execute(parser.parse_args())

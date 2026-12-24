@@ -7,7 +7,8 @@ from build_info import PACKAGE, sha256
 from upgrade_support import TABLE_KEYS, snapshot_summary
 from verify_backup import verify_archive
 
-EXPORT_BASELINES = ("p3-beta3", "p3-beta4")
+EXPORT_BASELINES = ("p3-beta3", "p3-beta4", "p3-beta5")
+RESTORE_BASELINES = ("p3-beta4", "p3-beta5")
 TABLE_CATEGORIES = {"drafts": "drafts", "attempts": "attempts",
                     "annotation_versions": "annotationVersions", "annotations": "annotations"}
 TEST_PACKAGE = PACKAGE + ".test"

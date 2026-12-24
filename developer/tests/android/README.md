@@ -1,5 +1,24 @@
 # Android verification
 
+P3-04 delivers internal stable **0.2.0 / 7**. The current gate retains **219
+device executions** and six observed process interruptions, expands to **fourteen
+original-APK upgrades**, and requires **six forward and four reverse backup file
+paths** on API 26/37. Accepted original beta.5 is pinned to main
+`e0ee89f414da7f997df31be815f1035c7d4277ea`, run `51591224040`, artifact `17768914389`.
+The reverse runner accepts `--receiver-baseline p3-beta4|p3-beta5` and uses fresh
+original installations. All original archive and database comparisons remain.
+
+Dispatch `verify_beta=true` for the complete candidate matrix. Dispatch
+`verify_stable=true` after committing sanitized physical evidence to additionally
+require the exact-APK HONOR gate and produce `android-stable-kit`. The packager's
+`--channel stable --physical-report PATH` rejects missing, failed or mismatched
+upgrade, cancel, restore, restart and both-orientation evidence. Its candidate
+mode remains available without claiming stable acceptance. Packaging copies the
+tested APK and checksums every distributed entry; all evidence is retained for
+at least 90 days. See the [P3-04 report](reports/p3-04/README.md).
+
+The following P3-03/P3-02 descriptions record the preceding delivery baselines.
+
 P3-03 adds internal beta.5 (code 6), the accepted original beta.4 baseline and
 two additional migration tests per API. The current gate requires **219 device
 executions**, six separately observed process interruptions, **twelve original-APK
