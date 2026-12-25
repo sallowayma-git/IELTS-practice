@@ -358,8 +358,11 @@ class Exercise:
         expected = self.preview(archive, original, before)
         directory = "cache/learning-restore-staging"
         mode = self.adb.run("staging-mode", "shell", "run-as", PACKAGE, "stat", "-c", "%a", directory)
-        if not re.fullmatch(r"[0-7]{3}", mode):
+        if not re.fullmatch(r"[0-7]{3,4}", mode):
             raise ValueError("Cannot preserve staging directory permissions")
+        app_directory = self.adb.run("staging-app-directory", "shell", "run-as", PACKAGE, "pwd")
+        if app_directory not in ("/data/data/" + PACKAGE, "/data/user/0/" + PACKAGE):
+            raise ValueError("Unexpected test application directory")
         try:
             self.adb.run("inject-staging-cleanup-denial", "shell", "run-as", PACKAGE, "chmod", "500", directory)
             self.ui.click("恢复此备份", scroll=True)
@@ -370,7 +373,9 @@ class Exercise:
             restored = self.snapshot("committed-cleanup-warning")
             comparison = compare_snapshots(expected, restored)
         finally:
-            self.adb.run("restore-staging-mode", "shell", "run-as", PACKAGE, "chmod", mode, directory)
+            # Android cache directories can inherit setgid (e.g. 2700). The
+            # verified rooted emulator restores those bits as well as rwx bits.
+            self.adb.run("restore-staging-mode", "shell", "chmod", mode, app_directory + "/" + directory)
             if self.adb.run("verify-staging-mode", "shell", "run-as", PACKAGE, "stat", "-c", "%a", directory) != mode:
                 raise ValueError("Staging permission cleanup failed")
         self.settings()
