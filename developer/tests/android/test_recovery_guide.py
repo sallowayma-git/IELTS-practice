@@ -6,9 +6,11 @@ from unittest.mock import patch
 import zipfile
 
 from run_recovery_guide_checks import (APK, TEST_APK, SOURCE, RUN, PACKAGE, PREVIEW_CERTIFICATE,
-                                       create_invalid_files, validate_originals, Exercise)
+                                       create_invalid_files, validate_originals, Downloads, RecoveryUi)
 from run_device_checks import instrumentation_passed
 from upgrade_support import Adb
+from verify_recovery_guide_evidence import exercise
+import xml.etree.ElementTree as ET
 
 
 class RecoveryEvidenceTests(unittest.TestCase):
@@ -64,6 +66,48 @@ class RecoveryEvidenceTests(unittest.TestCase):
                                          ("oversize-payload", "learning-data.json", 32*1024*1024)):
                 with zipfile.ZipFile(cases[name]) as archive:
                     self.assertEqual(len(archive.read(entry)), maximum+1)
+
+    def test_picker_scrolls_only_observed_list_before_selecting_exact_file(self):
+        before = ET.fromstring('<hierarchy><node package="com.android.documentsui" resource-id="com.android.documentsui:id/dir_list" scrollable="true" bounds="[0,100][500,900]"/></hierarchy>')
+        after = ET.fromstring('<hierarchy><node package="com.android.documentsui" text="chosen.zip" bounds="[0,100][500,180]"/></hierarchy>')
+        with tempfile.TemporaryDirectory() as temp:
+            adb = Adb("emulator-5554", temp)
+            picker = Downloads(adb)
+            with patch.object(picker, "downloads"), patch.object(picker.ui, "tree", side_effect=[before, after]), patch.object(adb, "run") as run:
+                picker.select("chosen.zip")
+                self.assertEqual(run.call_args_list[0].args[:4], ("scroll-document-list", "shell", "input", "swipe"))
+                self.assertEqual(run.call_args_list[1].args, ("picker-tap", "shell", "input", "tap", 250, 140))
+
+    def test_picker_refuses_ambiguous_file_without_tapping(self):
+        tree = ET.fromstring('<hierarchy><node package="com.android.documentsui" text="chosen.zip"/><node package="com.android.documentsui" text="chosen.zip"/></hierarchy>')
+        with tempfile.TemporaryDirectory() as temp:
+            adb = Adb("emulator-5554", temp)
+            picker = Downloads(adb)
+            with patch.object(picker, "downloads"), patch.object(picker.ui, "tree", return_value=tree), patch.object(adb, "run") as run:
+                with self.assertRaises(ValueError):
+                    picker.select("chosen.zip")
+                run.assert_not_called()
+
+    def test_failed_evidence_cannot_be_verified(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "recovery-report.json").write_text(json.dumps({"passed": False}))
+            with self.assertRaises(ValueError):
+                exercise(root)
+
+    def test_hierarchy_retry_never_reads_stale_file_or_performs_action(self):
+        with tempfile.TemporaryDirectory() as temp:
+            adb = Adb("emulator-5554", temp)
+            ui = RecoveryUi(adb)
+            with patch.object(adb, "run", side_effect=["ERROR: null root node", "UI hierarchy dumped to: /sdcard/evo-p305-ui-2.xml", "<hierarchy/>"]) as run, patch("run_recovery_guide_checks.time.sleep"):
+                self.assertEqual(ui.tree().tag, "hierarchy")
+                self.assertEqual(run.call_args_list[0].args[-1], "/sdcard/evo-p305-ui-1.xml")
+                self.assertEqual(run.call_args_list[1].args[-1], "/sdcard/evo-p305-ui-2.xml")
+                self.assertEqual(run.call_args_list[2].args, ("ui-tree", "exec-out", "cat", "/sdcard/evo-p305-ui-2.xml"))
+            with patch.object(adb, "run", return_value="ERROR: null root node") as run, patch("run_recovery_guide_checks.time.sleep"):
+                with self.assertRaises(ValueError):
+                    ui.tree()
+                self.assertEqual(run.call_count, 3)
 
 
 if __name__ == "__main__":

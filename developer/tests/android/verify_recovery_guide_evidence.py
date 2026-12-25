@@ -89,6 +89,8 @@ def exercise(root):
         raise ValueError("Missing, duplicate or failed recovery scenarios")
     if not report["commands"] or not all(item["passed"] for item in report["commands"]):
         raise ValueError("Failed commands cannot be counted as passing evidence")
+    if not report.get("preparation", {}).get("passed") or not report.get("window", {}).get("passed"):
+        raise ValueError("Missing emulator readiness evidence")
     tests = 0
     for item in checks:
         if item["kind"] == "instrumentation":

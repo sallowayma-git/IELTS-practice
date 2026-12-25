@@ -12,11 +12,13 @@ from pathlib import Path
 import re
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 
 from backup_compatibility import verify_export
 from build_info import PACKAGE, PREVIEW_CERTIFICATE, apk_manifest, certificate, sha256
-from run_device_checks import instrumentation_passed, interrupt_restore
+from run_device_checks import (instrumentation_passed, interrupt_restore,
+                               prepare_rooted_emulator, prepare_emulator_window)
 from upgrade_support import Adb, RUNNER, compare_snapshots, snapshot_summary, write_json
 from verify_backup import verify_archive
 from verify_physical_upgrade_ui import Ui
@@ -46,10 +48,25 @@ def validate_originals(apk, test_apk, metadata):
             raise ValueError("Unexpected stable version")
 
 
+class RecoveryUi(Ui):
+    """Retry unavailable observations, never actions or an old coordinate tree."""
+    def tree(self):
+        for attempt in range(3):
+            self.index += 1
+            path = f"/sdcard/evo-p305-ui-{self.index}.xml"
+            dumped = self.adb.run("ui-dump", "shell", "uiautomator", "dump", path, timeout=30)
+            if "dumped to:" in dumped:
+                xml = self.adb.run("ui-tree", "exec-out", "cat", path)
+                return ET.fromstring(xml)
+            # No file is read and no action occurs for an unavailable hierarchy.
+            time.sleep(.5)
+        raise ValueError("Three fresh UI hierarchies were unavailable; no earlier coordinates were reused")
+
+
 class Downloads:
     """Use only freshly observed, unambiguous system-picker controls."""
     def __init__(self, adb):
-        self.adb, self.ui = adb, Ui(adb)
+        self.adb, self.ui = adb, RecoveryUi(adb)
 
     def find(self, predicate, optional=False):
         for _ in range(2 if optional else 10):
@@ -91,7 +108,23 @@ class Downloads:
 
     def select(self, filename):
         self.downloads()
-        self.click(self.find(lambda n: n.get("text") == filename))
+        for _ in range(20):
+            tree = self.ui.tree()
+            nodes = [n for n in tree.iter("node") if re.fullmatch(r".*documentsui", n.get("package", ""))]
+            matches = [n for n in nodes if n.get("text") == filename]
+            if len(matches) > 1:
+                raise ValueError("Ambiguous backup filename")
+            if matches:
+                self.click(matches[0])
+                return
+            panes = [n for n in nodes if n.get("scrollable") == "true" and
+                     n.get("resource-id", "").endswith(":id/dir_list")]
+            if len(panes) != 1:
+                raise ValueError("Cannot identify one document list to scroll")
+            x1, y1, x2, y2 = self.ui.bounds(panes[0])
+            self.adb.run("scroll-document-list", "shell", "input", "swipe", (x1+x2)//2,
+                         int(y1+(y2-y1)*.85), (x1+x2)//2, int(y1+(y2-y1)*.2), "400")
+        raise ValueError("Backup filename was not observed after scrolling")
 
 
 def create_invalid_files(source, directory):
@@ -133,7 +166,7 @@ class Exercise:
     def __init__(self, args, metadata):
         self.args, self.build = args, metadata
         self.adb = Adb(args.serial, args.output / "commands", args.adb)
-        self.ui, self.picker = Ui(self.adb), Downloads(self.adb)
+        self.ui, self.picker = RecoveryUi(self.adb), Downloads(self.adb)
         self.report = {"passed": False, "device_kind": "emulator", "build": metadata,
                        "recorded_at": datetime.now(timezone.utc).isoformat(),
                        "guide_sha256": sha256(GUIDE), "scenarios": [], "commands": self.adb.commands}
@@ -277,11 +310,18 @@ class Exercise:
             self.report["device"] = self.adb.identify("emulator")
             if self.report["device"]["sdk"] not in ("26", "37"):
                 raise ValueError("This guide exercise requires API 26 or 37")
+            preparation = prepare_rooted_emulator(self.adb.executable, self.args.serial, self.args.output)
+            self.report["preparation"] = preparation
+            if not preparation["passed"]:
+                raise ValueError("Disposable emulator preparation failed")
             if self.adb.run("initial-package", "shell", "pm", "path", PACKAGE, missing=True):
                 raise ValueError("Start with a fresh disposable emulator without the preview installed")
             self.adb.run("install-stable", "install", "-t", self.args.apk.resolve(), timeout=120)
             self.adb.run("install-original-tests", "install", "-t", self.args.test_apk.resolve(), timeout=120)
             self.adb.installed(APK)
+            window = {"name": "emulator-window", "passed": False}
+            self.report["window"] = window
+            prepare_emulator_window(lambda label, *cmd: self.adb.run(label, *cmd), self.report["device"]["sdk"], window)
             self.journey()
             self.faults()
             self.layout()
