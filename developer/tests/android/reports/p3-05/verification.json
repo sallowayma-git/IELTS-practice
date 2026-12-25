@@ -1,0 +1,3075 @@
+{
+  "passed": true,
+  "recorded_at": "2026-12-25T05:48:16.550197+00:00",
+  "guide": {
+    "path": "apps/android/RECOVERY.md",
+    "sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d"
+  },
+  "stable": {
+    "source_commit": "98b4527526d850d61867a22e5509ae286bc94513",
+    "run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+    "version_name": "0.2.0",
+    "version_code": 7,
+    "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+    "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a"
+  },
+  "exercise_source": "6c3e44f03cc6e6955a93d2ad64c3fe2c22b4eb4d",
+  "exercise_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51732131192",
+  "verification_files": {
+    "developer/tests/android/run_recovery_guide_checks.py": "b360c9be111415785f7213eeb86698e193573db2057a611d2c89b4f2d390990c",
+    "developer/tests/android/verify_recovery_guide_evidence.py": "14c0faedebb9793c04a581d98a9c988252daaa2b95f67dd8d0ae4cf384a2adb2",
+    ".github/workflows/recovery-guide.yml": "8cf9d6aa0104b65ce3be40efa0dd6908d9dc712e0fb96a14ba3abe7a49c36673"
+  },
+  "emulators": [
+    {
+      "api": "26",
+      "artifact": {
+        "id": 17827089976,
+        "node_id": "MDg6QXJ0aWZhY3QxNzgyNzA4OTk3Ng==",
+        "name": "android-recovery-guide-26",
+        "size_in_bytes": 43739915,
+        "url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17827089976",
+        "archive_download_url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17827089976/zip",
+        "expired": false,
+        "digest": "sha256:38c140c32dcb32a159649c34296117c7057227de194b8edfa75fde28050fc931",
+        "created_at": "2026-12-25T05:37:10Z",
+        "updated_at": "2026-12-25T05:37:10Z",
+        "expires_at": "2027-03-25T05:29:02Z",
+        "workflow_run": {
+          "id": 51732131192,
+          "repository_id": 1502252814,
+          "head_repository_id": 1502252814,
+          "head_branch": "phase3/recovery-guide",
+          "head_sha": "6c3e44f03cc6e6955a93d2ad64c3fe2c22b4eb4d"
+        }
+      },
+      "independent_verification": {
+        "passed": true,
+        "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d",
+        "api": "26",
+        "scenarios": 33,
+        "instrumentation_tests": 30,
+        "observed_interruptions": 3,
+        "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+        "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+        "source": {
+          "room_version": 2,
+          "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+          "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+          "tables": {
+            "drafts": {
+              "rows": 1,
+              "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+            },
+            "attempts": {
+              "rows": 1,
+              "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+            },
+            "annotation_versions": {
+              "rows": 2,
+              "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+            },
+            "annotations": {
+              "rows": 1,
+              "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+            }
+          }
+        }
+      },
+      "scenarios": [
+        {
+          "name": "seed-and-test-provider-export",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "022-seed-and-test-provider-export.txt"
+        },
+        {
+          "name": "downloads-export",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G1",
+            "G2",
+            "G3",
+            "G4"
+          ],
+          "export": {
+            "passed": true,
+            "archive_sha256": "4f15db5ddf3ad33234af8b7c84e4a8bb1349ce6d42bdde62e2e890ee3a30c7dd",
+            "payload_sha256": "13d76ec53ca95a68131ff0c22ca38b42707f2b89eb3277e9db511dc02ed4dda0",
+            "manifest": {
+              "format": "evo-learning-backup",
+              "formatVersion": 1,
+              "exportedAt": "2026-12-25T05:30:53.898Z",
+              "applicationId": "org.ielts.evo.android.debug",
+              "versionName": "0.2.0",
+              "versionCode": 7,
+              "databaseVersion": 2,
+              "counts": {
+                "drafts": 1,
+                "attempts": 1,
+                "annotationVersions": 2,
+                "annotations": 1
+              },
+              "payloadSha256": "13d76ec53ca95a68131ff0c22ca38b42707f2b89eb3277e9db511dc02ed4dda0"
+            },
+            "database": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "different-local-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "074-different-local-seed.txt"
+        },
+        {
+          "name": "preview-and-confirmation-cancel",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 2,
+                  "sha256": "7736b858066410ed88ad1003785d90e354518e71f5a312785ce0b5f0afe0617d"
+                },
+                "attempts": {
+                  "rows": 2,
+                  "sha256": "be27bcbb07e918ecb3d115b1fc9e181e3224166442f1a7849eaa6f6120129560"
+                },
+                "annotation_versions": {
+                  "rows": 4,
+                  "sha256": "3678b6e3e544a6e75105364b4929564077956803f3f7ae3d7671e462f4bf1b7d"
+                },
+                "annotations": {
+                  "rows": 3,
+                  "sha256": "ec1ed02ee52dc5ddd3a5dd6f10f0eae3d43a06e40364d7e0f027412344fe5c7b"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 2,
+                  "sha256": "7736b858066410ed88ad1003785d90e354518e71f5a312785ce0b5f0afe0617d"
+                },
+                "attempts": {
+                  "rows": 2,
+                  "sha256": "be27bcbb07e918ecb3d115b1fc9e181e3224166442f1a7849eaa6f6120129560"
+                },
+                "annotation_versions": {
+                  "rows": 4,
+                  "sha256": "3678b6e3e544a6e75105364b4929564077956803f3f7ae3d7671e462f4bf1b7d"
+                },
+                "annotations": {
+                  "rows": 3,
+                  "sha256": "ec1ed02ee52dc5ddd3a5dd6f10f0eae3d43a06e40364d7e0f027412344fe5c7b"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "different-local-restore",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "archive_sha256": "4f15db5ddf3ad33234af8b7c84e4a8bb1349ce6d42bdde62e2e890ee3a30c7dd"
+        },
+        {
+          "name": "idempotent-restore",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "archive_sha256": "4f15db5ddf3ad33234af8b7c84e4a8bb1349ce6d42bdde62e2e890ee3a30c7dd"
+        },
+        {
+          "name": "fresh-install-restore",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "archive_sha256": "4f15db5ddf3ad33234af8b7c84e4a8bb1349ce6d42bdde62e2e890ee3a30c7dd"
+        },
+        {
+          "name": "reject-wrong-package",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "eef9495be837b4a66cf9eaa55c720f5fb8a7865f3ad23e7fd377cc7908f2cdf7",
+          "transferred_sha256": "eef9495be837b4a66cf9eaa55c720f5fb8a7865f3ad23e7fd377cc7908f2cdf7",
+          "message": "此备份来自其他应用包",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-wrong-format",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "9e9fa6391b47319f93966e7274a828f50b8e4ac72883f8eaf68fb09c57ffcf32",
+          "transferred_sha256": "9e9fa6391b47319f93966e7274a828f50b8e4ac72883f8eaf68fb09c57ffcf32",
+          "message": "此备份格式或数据库版本不受支持",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-wrong-database",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "6f66b21c24df816f68e32f44451d28d8511ed566ef7bc922ec0ad0926064dd01",
+          "transferred_sha256": "6f66b21c24df816f68e32f44451d28d8511ed566ef7bc922ec0ad0926064dd01",
+          "message": "此备份格式或数据库版本不受支持",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-wrong-checksum",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "235f5009d8ad4d0d15f403d56b5efc0ef0d224259640bc1c6dc4728a3c31af9d",
+          "transferred_sha256": "235f5009d8ad4d0d15f403d56b5efc0ef0d224259640bc1c6dc4728a3c31af9d",
+          "message": "备份无法读取或内容无效",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-oversize-manifest",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "d087c48e6e2f947d0240f9f3cd4bbafca786d42f53dd326b8a22a47bcebe3e90",
+          "transferred_sha256": "d087c48e6e2f947d0240f9f3cd4bbafca786d42f53dd326b8a22a47bcebe3e90",
+          "message": "超过当前恢复大小上限",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-oversize-payload",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "b92bacd42fe5042af9efae43cd4d5f3aaa2a809390bf53f21aa6adac3798b99b",
+          "transferred_sha256": "b92bacd42fe5042af9efae43cd4d5f3aaa2a809390bf53f21aa6adac3798b99b",
+          "message": "超过当前恢复大小上限",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-truncated",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "a44a0acded371625ef325e1a0a74d1f49c3fb9368b54c40312a98af91d861148",
+          "transferred_sha256": "a44a0acded371625ef325e1a0a74d1f49c3fb9368b54c40312a98af91d861148",
+          "message": "备份无法读取或内容无效",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-oversize-archive",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "2ed397f47511468719cd77b72f4dd3ba93e98be794661a907d1a1bcc6fda72e6",
+          "transferred_sha256": "2ed397f47511468719cd77b72f4dd3ba93e98be794661a907d1a1bcc6fda72e6",
+          "message": "超过当前恢复大小上限",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "export-faults",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 4,
+          "log": "692-export-faults.txt"
+        },
+        {
+          "name": "restore-coordination",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 7,
+          "log": "693-restore-coordination.txt"
+        },
+        {
+          "name": "transaction-failures",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 5,
+          "log": "694-transaction-failures.txt"
+        },
+        {
+          "name": "restore-picker-empty-and-failures",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 3,
+          "log": "695-restore-picker-empty-and-failures.txt"
+        },
+        {
+          "name": "export-provider-failures",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "696-export-provider-failures.txt"
+        },
+        {
+          "name": "reading-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "697-reading-seed.txt"
+        },
+        {
+          "name": "reading-interruption",
+          "kind": "observed-process-termination",
+          "passed": true,
+          "observation": {
+            "name": "restore-reading-interruption",
+            "passed": true,
+            "checkpoint_observed": "reading",
+            "process_stopped": true,
+            "intentionally_interrupted": true,
+            "junit_pass": false
+          }
+        },
+        {
+          "name": "reading-independent-restart",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "702-reading-independent-restart.txt"
+        },
+        {
+          "name": "transaction-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "703-transaction-seed.txt"
+        },
+        {
+          "name": "transaction-interruption",
+          "kind": "observed-process-termination",
+          "passed": true,
+          "observation": {
+            "name": "restore-transaction-interruption",
+            "passed": true,
+            "checkpoint_observed": "transaction",
+            "process_stopped": true,
+            "intentionally_interrupted": true,
+            "junit_pass": false
+          }
+        },
+        {
+          "name": "transaction-independent-restart",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "708-transaction-independent-restart.txt"
+        },
+        {
+          "name": "committed-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "709-committed-seed.txt"
+        },
+        {
+          "name": "committed-interruption",
+          "kind": "observed-process-termination",
+          "passed": true,
+          "observation": {
+            "name": "restore-committed-interruption",
+            "passed": true,
+            "checkpoint_observed": "committed",
+            "process_stopped": true,
+            "intentionally_interrupted": true,
+            "junit_pass": false
+          }
+        },
+        {
+          "name": "committed-independent-restart",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "714-committed-independent-restart.txt"
+        },
+        {
+          "name": "unknown-operation-state",
+          "kind": "fault-injection",
+          "passed": true,
+          "message": "当前数据与操作记录不同",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "unreadable-operation-record",
+          "kind": "fault-injection",
+          "passed": true,
+          "message": "无法核验上次恢复或清理临时文件",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "committed-cleanup-warning",
+          "kind": "fault-injection",
+          "passed": true,
+          "before": {
+            "room_version": 2,
+            "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+            "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+            "tables": {
+              "drafts": {
+                "rows": 1,
+                "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+              },
+              "attempts": {
+                "rows": 1,
+                "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+              },
+              "annotation_versions": {
+                "rows": 2,
+                "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+              },
+              "annotations": {
+                "rows": 1,
+                "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+              }
+            }
+          },
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "dark-large-font-both-orientations",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 2,
+          "log": "855-dark-large-font-both-orientations.txt"
+        }
+      ],
+      "screenshots": [
+        {
+          "path": "screenshots/api-26/export-verified.png",
+          "raw": "commands/downloads-export-verified.png",
+          "sha256": "151fd71f9697da728cf41646cdcc2a08e48a25aebffe02aaa4233c0800cb6321",
+          "width": 1080,
+          "height": 2400
+        },
+        {
+          "path": "screenshots/api-26/fresh-restore.png",
+          "raw": "commands/fresh-install-restore.png",
+          "sha256": "317c18d1ada86836648a5e8ced63c07384ddc01e91068666a617d827000d6758",
+          "width": 1080,
+          "height": 2400
+        },
+        {
+          "path": "screenshots/api-26/cleanup-warning.png",
+          "raw": "commands/committed-cleanup-warning.png",
+          "sha256": "78299ea57692b4fd86f62ea943be258a386b63a010da2db8e054dd63aed0ba08",
+          "width": 1080,
+          "height": 2400
+        },
+        {
+          "path": "screenshots/api-26/dark-large-confirm-landscape.png",
+          "raw": "screenshots/restore-dark-confirm-landscape.png",
+          "sha256": "460b1ff1ae03c57fc9c93b99c9f8b212370ca0906bf13e49a6535591437a5a3d",
+          "width": 2400,
+          "height": 1080
+        },
+        {
+          "path": "screenshots/api-26/dark-large-confirm-portrait.png",
+          "raw": "screenshots/restore-dark-confirm-portrait.png",
+          "sha256": "fe39ac02cab4c93fb4c7296c4e28f545735c55fa2ac382899adc0f70ea53b82a",
+          "width": 1080,
+          "height": 2400
+        }
+      ]
+    },
+    {
+      "api": "37.0",
+      "artifact": {
+        "id": 17828805695,
+        "node_id": "MDg6QXJ0aWZhY3QxNzgyODgwNTY5NQ==",
+        "name": "android-recovery-guide-37.0",
+        "size_in_bytes": 43568556,
+        "url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17828805695",
+        "archive_download_url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17828805695/zip",
+        "expired": false,
+        "digest": "sha256:63d2567c61347a9215581d7097ff54a75958b1aac8d039bc1e484460e809320c",
+        "created_at": "2026-12-25T05:43:23Z",
+        "updated_at": "2026-12-25T05:43:23Z",
+        "expires_at": "2027-03-25T05:29:02Z",
+        "workflow_run": {
+          "id": 51732131192,
+          "repository_id": 1502252814,
+          "head_repository_id": 1502252814,
+          "head_branch": "phase3/recovery-guide",
+          "head_sha": "6c3e44f03cc6e6955a93d2ad64c3fe2c22b4eb4d"
+        }
+      },
+      "independent_verification": {
+        "passed": true,
+        "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d",
+        "api": "37",
+        "scenarios": 33,
+        "instrumentation_tests": 30,
+        "observed_interruptions": 3,
+        "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+        "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+        "source": {
+          "room_version": 2,
+          "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+          "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+          "tables": {
+            "drafts": {
+              "rows": 1,
+              "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+            },
+            "attempts": {
+              "rows": 1,
+              "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+            },
+            "annotation_versions": {
+              "rows": 2,
+              "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+            },
+            "annotations": {
+              "rows": 1,
+              "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+            }
+          }
+        }
+      },
+      "scenarios": [
+        {
+          "name": "seed-and-test-provider-export",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "022-seed-and-test-provider-export.txt"
+        },
+        {
+          "name": "downloads-export",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G1",
+            "G2",
+            "G3",
+            "G4"
+          ],
+          "export": {
+            "passed": true,
+            "archive_sha256": "41840bac83a014e84ffc54841c1863309c0c74accd927d7bbac7adfa2fcefa29",
+            "payload_sha256": "13d76ec53ca95a68131ff0c22ca38b42707f2b89eb3277e9db511dc02ed4dda0",
+            "manifest": {
+              "format": "evo-learning-backup",
+              "formatVersion": 1,
+              "exportedAt": "2026-12-25T05:31:17.160408Z",
+              "applicationId": "org.ielts.evo.android.debug",
+              "versionName": "0.2.0",
+              "versionCode": 7,
+              "databaseVersion": 2,
+              "counts": {
+                "drafts": 1,
+                "attempts": 1,
+                "annotationVersions": 2,
+                "annotations": 1
+              },
+              "payloadSha256": "13d76ec53ca95a68131ff0c22ca38b42707f2b89eb3277e9db511dc02ed4dda0"
+            },
+            "database": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "different-local-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "074-different-local-seed.txt"
+        },
+        {
+          "name": "preview-and-confirmation-cancel",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 2,
+                  "sha256": "a255246ac5a27b227d119fde3a062a621728c986152cb05eebe25e187af9406e"
+                },
+                "attempts": {
+                  "rows": 2,
+                  "sha256": "c069520b2c33e357f04da88b7ecc4ea77f268a1ecec15e7ed41f322a517c5fe1"
+                },
+                "annotation_versions": {
+                  "rows": 4,
+                  "sha256": "503a8c7f1b934e737f5d003d74b6e6e4800db0e169620e97e4fffe8a52aae3e9"
+                },
+                "annotations": {
+                  "rows": 3,
+                  "sha256": "e8c810be450c1b462469d764164c10f992b3a226f8c9e4cf20d2b6deb09aaa37"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 2,
+                  "sha256": "a255246ac5a27b227d119fde3a062a621728c986152cb05eebe25e187af9406e"
+                },
+                "attempts": {
+                  "rows": 2,
+                  "sha256": "c069520b2c33e357f04da88b7ecc4ea77f268a1ecec15e7ed41f322a517c5fe1"
+                },
+                "annotation_versions": {
+                  "rows": 4,
+                  "sha256": "503a8c7f1b934e737f5d003d74b6e6e4800db0e169620e97e4fffe8a52aae3e9"
+                },
+                "annotations": {
+                  "rows": 3,
+                  "sha256": "e8c810be450c1b462469d764164c10f992b3a226f8c9e4cf20d2b6deb09aaa37"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "different-local-restore",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "archive_sha256": "41840bac83a014e84ffc54841c1863309c0c74accd927d7bbac7adfa2fcefa29"
+        },
+        {
+          "name": "idempotent-restore",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "archive_sha256": "41840bac83a014e84ffc54841c1863309c0c74accd927d7bbac7adfa2fcefa29"
+        },
+        {
+          "name": "fresh-install-restore",
+          "kind": "system-picker",
+          "passed": true,
+          "guide_steps": [
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "archive_sha256": "41840bac83a014e84ffc54841c1863309c0c74accd927d7bbac7adfa2fcefa29"
+        },
+        {
+          "name": "reject-wrong-package",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "bb8dcce7f42db4b7b140837cbc5dddc837e1920d365247bb4a045c9a1f86d0ca",
+          "transferred_sha256": "bb8dcce7f42db4b7b140837cbc5dddc837e1920d365247bb4a045c9a1f86d0ca",
+          "message": "此备份来自其他应用包",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-wrong-format",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "154ea22267915fec3741d099b7d95b4e9f8705440db818ba704ef32ff39d4357",
+          "transferred_sha256": "154ea22267915fec3741d099b7d95b4e9f8705440db818ba704ef32ff39d4357",
+          "message": "此备份格式或数据库版本不受支持",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-wrong-database",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "42d600547f14d38498ecaa4548372d6ee63f70425311fd1990d150335ac4f999",
+          "transferred_sha256": "42d600547f14d38498ecaa4548372d6ee63f70425311fd1990d150335ac4f999",
+          "message": "此备份格式或数据库版本不受支持",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-wrong-checksum",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "a0ef01200079c9994a671f96cf6071d2e4c27a6fa44aed1737f961794d49576f",
+          "transferred_sha256": "a0ef01200079c9994a671f96cf6071d2e4c27a6fa44aed1737f961794d49576f",
+          "message": "备份无法读取或内容无效",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-oversize-manifest",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "71b1ce5fabc54f0965f1d9765c1850539a656dcef16ba4a29f92bf1637664489",
+          "transferred_sha256": "71b1ce5fabc54f0965f1d9765c1850539a656dcef16ba4a29f92bf1637664489",
+          "message": "超过当前恢复大小上限",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-oversize-payload",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "113ea1753dff0041dbd59c4c997e25bab19d1e676c32dffb7bfc50c7090faf2d",
+          "transferred_sha256": "113ea1753dff0041dbd59c4c997e25bab19d1e676c32dffb7bfc50c7090faf2d",
+          "message": "超过当前恢复大小上限",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-truncated",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "a44a0acded371625ef325e1a0a74d1f49c3fb9368b54c40312a98af91d861148",
+          "transferred_sha256": "a44a0acded371625ef325e1a0a74d1f49c3fb9368b54c40312a98af91d861148",
+          "message": "备份无法读取或内容无效",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reject-oversize-archive",
+          "kind": "system-picker",
+          "passed": true,
+          "input_sha256": "5fd68f14304e46116c8ac6ba773fd8f7ca4140f8b94d0680f303cbd034a1e7c6",
+          "transferred_sha256": "5fd68f14304e46116c8ac6ba773fd8f7ca4140f8b94d0680f303cbd034a1e7c6",
+          "message": "超过当前恢复大小上限",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": null,
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "export-faults",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 4,
+          "log": "706-export-faults.txt"
+        },
+        {
+          "name": "restore-coordination",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 7,
+          "log": "707-restore-coordination.txt"
+        },
+        {
+          "name": "transaction-failures",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 5,
+          "log": "708-transaction-failures.txt"
+        },
+        {
+          "name": "restore-picker-empty-and-failures",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 3,
+          "log": "709-restore-picker-empty-and-failures.txt"
+        },
+        {
+          "name": "export-provider-failures",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "710-export-provider-failures.txt"
+        },
+        {
+          "name": "reading-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "711-reading-seed.txt"
+        },
+        {
+          "name": "reading-interruption",
+          "kind": "observed-process-termination",
+          "passed": true,
+          "observation": {
+            "name": "restore-reading-interruption",
+            "passed": true,
+            "checkpoint_observed": "reading",
+            "process_stopped": true,
+            "intentionally_interrupted": true,
+            "junit_pass": false
+          }
+        },
+        {
+          "name": "reading-independent-restart",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "716-reading-independent-restart.txt"
+        },
+        {
+          "name": "transaction-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "717-transaction-seed.txt"
+        },
+        {
+          "name": "transaction-interruption",
+          "kind": "observed-process-termination",
+          "passed": true,
+          "observation": {
+            "name": "restore-transaction-interruption",
+            "passed": true,
+            "checkpoint_observed": "transaction",
+            "process_stopped": true,
+            "intentionally_interrupted": true,
+            "junit_pass": false
+          }
+        },
+        {
+          "name": "transaction-independent-restart",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "722-transaction-independent-restart.txt"
+        },
+        {
+          "name": "committed-seed",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "723-committed-seed.txt"
+        },
+        {
+          "name": "committed-interruption",
+          "kind": "observed-process-termination",
+          "passed": true,
+          "observation": {
+            "name": "restore-committed-interruption",
+            "passed": true,
+            "checkpoint_observed": "committed",
+            "process_stopped": true,
+            "intentionally_interrupted": true,
+            "junit_pass": false
+          }
+        },
+        {
+          "name": "committed-independent-restart",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 1,
+          "log": "728-committed-independent-restart.txt"
+        },
+        {
+          "name": "unknown-operation-state",
+          "kind": "fault-injection",
+          "passed": true,
+          "message": "当前数据与操作记录不同",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "unreadable-operation-record",
+          "kind": "fault-injection",
+          "passed": true,
+          "message": "无法核验上次恢复或清理临时文件",
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "committed-cleanup-warning",
+          "kind": "fault-injection",
+          "passed": true,
+          "before": {
+            "room_version": 2,
+            "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+            "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+            "tables": {
+              "drafts": {
+                "rows": 1,
+                "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+              },
+              "attempts": {
+                "rows": 1,
+                "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+              },
+              "annotation_versions": {
+                "rows": 2,
+                "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+              },
+              "annotations": {
+                "rows": 1,
+                "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+              }
+            }
+          },
+          "comparison": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          },
+          "restart": {
+            "passed": true,
+            "before": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            },
+            "after": {
+              "room_version": 2,
+              "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+              "preferences_sha256": "75c6609108c3e6c01667a0b1b71aa62a127030331d5280f04cd9cd3e62ca5381",
+              "tables": {
+                "drafts": {
+                  "rows": 1,
+                  "sha256": "bde44a924d785d8e02644193e29715779d658bebcfd3b96531a426c42727eb68"
+                },
+                "attempts": {
+                  "rows": 1,
+                  "sha256": "bd472efd57e6d5af86f49da3ddbba5d8c7ad94191d657fd0831262a4f5bea78e"
+                },
+                "annotation_versions": {
+                  "rows": 2,
+                  "sha256": "45a05d50e94f567203ef8c14a2705a08ea00566dd4d9bbad5098f26d1609488a"
+                },
+                "annotations": {
+                  "rows": 1,
+                  "sha256": "b2e3d150338439c2763c65fecc7c2402cb6d275ffe2ca829c8260534d1660204"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "dark-large-font-both-orientations",
+          "kind": "instrumentation",
+          "passed": true,
+          "tests": 2,
+          "log": "869-dark-large-font-both-orientations.txt"
+        }
+      ],
+      "screenshots": [
+        {
+          "path": "screenshots/api-37/export-verified.png",
+          "raw": "commands/downloads-export-verified.png",
+          "sha256": "4053d75c078f65252777a9b7eb150d4cb6ec7591cd4115ca6744e957d084fb36",
+          "width": 1080,
+          "height": 2400
+        },
+        {
+          "path": "screenshots/api-37/fresh-restore.png",
+          "raw": "commands/fresh-install-restore.png",
+          "sha256": "0d182681837bb202d0f85514b287b38f2da18a2d1984559887d3d7575fa66d47",
+          "width": 1080,
+          "height": 2400
+        },
+        {
+          "path": "screenshots/api-37/cleanup-warning.png",
+          "raw": "commands/committed-cleanup-warning.png",
+          "sha256": "52e92e89da66eae3ed784ea95617b536b40a2d50583333c17c2b65d3dd052a7e",
+          "width": 1080,
+          "height": 2400
+        },
+        {
+          "path": "screenshots/api-37/dark-large-confirm-landscape.png",
+          "raw": "screenshots/restore-dark-confirm-landscape.png",
+          "sha256": "6ad4ce05e9d9fa6dfeeccc86fd0ec6ea9e502c8ecaf35ba6a5593318292c7cf6",
+          "width": 2400,
+          "height": 1080
+        },
+        {
+          "path": "screenshots/api-37/dark-large-confirm-portrait.png",
+          "raw": "screenshots/restore-dark-confirm-portrait.png",
+          "sha256": "0a64f9c5ce573d727428adcf0958b5b8216dcb326afc25519abae9151d8b29fb",
+          "width": 1080,
+          "height": 2400
+        }
+      ]
+    }
+  ],
+  "physical": "physical/verification.json",
+  "pr_regression": {
+    "passed": true,
+    "run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51732130909",
+    "source_head": "6c3e44f03cc6e6955a93d2ad64c3fe2c22b4eb4d",
+    "scope": "PR regression APKs; not the original stable recovery evidence",
+    "device_profiles": [
+      {
+        "path": "android-device-26-baseline/device-reports/phone/device-report.json",
+        "api": "26",
+        "tests": 76,
+        "observed_interruptions": 3,
+        "passed": true
+      },
+      {
+        "path": "android-device-26-phone/device-reports/adaptation/device-report.json",
+        "api": "26",
+        "tests": 6,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-baseline/device-reports/large-font/device-report.json",
+        "api": "37",
+        "tests": 5,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-baseline/device-reports/phone/device-report.json",
+        "api": "37",
+        "tests": 76,
+        "observed_interruptions": 3,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-baseline/device-reports/tablet/device-report.json",
+        "api": "37",
+        "tests": 5,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-boundary/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 7,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-compact/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 6,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-compact-large-font/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 6,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-phone/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 6,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-physical-tablet/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 7,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-physical-tablet-large-font/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 7,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-tablet/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 6,
+        "observed_interruptions": 0,
+        "passed": true
+      },
+      {
+        "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/device-report.json",
+        "api": "37",
+        "tests": 6,
+        "observed_interruptions": 0,
+        "passed": true
+      }
+    ],
+    "device_junit_tests": 219,
+    "observed_interruptions": 6,
+    "jvm": {
+      "tests": 39,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "Warning": 14
+    },
+    "artifacts": [
+      {
+        "name": "android-build",
+        "id": 17827344464,
+        "digest": "sha256:f57fa7af28278e970ee5b8cf8a5313a3558cece1949a0c94c66e344a29274f9f"
+      },
+      {
+        "name": "android-device-26-baseline",
+        "id": 17827996527,
+        "digest": "sha256:8d3a656d6a06e08154c2557ed3e386f1e953e8e17e797966d45bba301058012a"
+      },
+      {
+        "name": "android-device-26-phone",
+        "id": 17827826602,
+        "digest": "sha256:29c2330e62a1d36d08a33aa2fe62d72e8e4f9143b4337b4025035b18d1fd4eb3"
+      },
+      {
+        "name": "android-device-37.0-baseline",
+        "id": 17828670290,
+        "digest": "sha256:70d5fc2022614ba908dfa34c5870fd36276b5e9b0f03711c21ee999c57212daa"
+      },
+      {
+        "name": "android-device-37.0-boundary",
+        "id": 17827103577,
+        "digest": "sha256:26c445ba3cb969e11b6eb1155f15bb244716ac6f32e5563c49d2ec034d4ea2f5"
+      },
+      {
+        "name": "android-device-37.0-compact-large-font",
+        "id": 17827148661,
+        "digest": "sha256:7b0c3204e45636018060bb9766a85d53f5251c0fd504cab92a147d248e36e062"
+      },
+      {
+        "name": "android-device-37.0-compact",
+        "id": 17827287879,
+        "digest": "sha256:f0f95907b5535ef2d8c67941edc36bba770f31cfed5c20208351ac1398a12d8c"
+      },
+      {
+        "name": "android-device-37.0-phone",
+        "id": 17828435390,
+        "digest": "sha256:e84c8cf83f47871f94604edc17794b8f57508ba02bbe5a4f7d7c544fb34863dc"
+      },
+      {
+        "name": "android-device-37.0-physical-tablet-large-font",
+        "id": 17827288015,
+        "digest": "sha256:65cef810c60499115fe864478daa7c80070d1f4206f1bba6ec8475381c4c3b93"
+      },
+      {
+        "name": "android-device-37.0-physical-tablet",
+        "id": 17828390391,
+        "digest": "sha256:ae9511afa4cf5508077b50395cde6b3e6f690813984dabf4c9265c0764806616"
+      },
+      {
+        "name": "android-device-37.0-tablet-large-font",
+        "id": 17828156872,
+        "digest": "sha256:2028653d287942e8b059f3963cd41f0152e94dc74ceaa603699e2502ccbb7453"
+      },
+      {
+        "name": "android-device-37.0-tablet",
+        "id": 17827412529,
+        "digest": "sha256:e4602b9b8925b3e9b76144afd098f28c10d45d2632b1037ec1a8ad89b18f65c3"
+      },
+      {
+        "name": "android-room-schema",
+        "id": 17827852365,
+        "digest": "sha256:589c6302928007f48891b2a97db03400ab161a8a3c01744d45d07b62beac2897"
+      }
+    ]
+  },
+  "prior_acceptance": {
+    "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/35",
+    "run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+    "forward_file_paths": 6,
+    "reverse_file_paths": 4,
+    "counted_as_fresh_p305_tests": false
+  },
+  "failed_attempts": [
+    {
+      "run": 51727474644,
+      "api": "26",
+      "outcome": "failed",
+      "reason": "Read-only run-as snapshot existence check exited 255 with no output; no preservation result was accepted."
+    },
+    {
+      "run": 51727474644,
+      "api": "37",
+      "outcome": "failed",
+      "reason": "A fresh document-picker hierarchy was unavailable; no previous coordinates were reused."
+    },
+    {
+      "run": 51729051419,
+      "api": "37",
+      "outcome": "failed",
+      "reason": "The harness stopped immediately after selecting dark appearance, before its asynchronous write persisted. The receiver precondition rejected the run before restore."
+    },
+    {
+      "run": 51730301854,
+      "api": "26",
+      "outcome": "failed",
+      "reason": "The staging fault guard rejected the observed 2700 directory mode before injection. The harness now preserves four-digit modes and restores the complete permission bits."
+    },
+    {
+      "run": 51730301854,
+      "api": "37",
+      "outcome": "failed",
+      "reason": "The staging fault guard rejected the directory mode before injection, after all preceding recovery/fault checks passed. The complete mode is now preserved and restored."
+    }
+  ],
+  "superseded_runs_counted_as_passes": false
+}

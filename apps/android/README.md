@@ -7,6 +7,9 @@ See the [P3-04 release notes](../../developer/tests/android/reports/p3-04/RELEAS
 and [validation report](../../developer/tests/android/reports/p3-04/README.md).
 Only a complete `android-stable-kit` has passed the exact-APK physical packaging gate.
 
+Use the [backup and recovery guide](RECOVERY.md) for the exercised export,
+preview, replacement, interruption and recovery procedures for this stable artifact.
+
 Settings supports unencrypted learning-data backup export through the system document picker.
 The versioned ZIP retains drafts, immutable history, annotations and frozen content versions;
 it excludes appearance settings. Export verifies the saved bytes before reporting success.

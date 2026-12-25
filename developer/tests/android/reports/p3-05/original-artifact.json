@@ -1,0 +1,86 @@
+{
+  "passed": true,
+  "artifact": {
+    "id": 17783675980,
+    "node_id": "MDg6QXJ0aWZhY3QxNzc4MzY3NTk4MA==",
+    "name": "android-stable-kit",
+    "size_in_bytes": 12506121,
+    "url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17783675980",
+    "archive_download_url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17783675980/zip",
+    "expired": false,
+    "digest": "sha256:b1579ace7b8471b58d1b4a8cf7d899c0a1b0771452b6babc1c8d6ff154d92b80",
+    "created_at": "2026-12-24T16:18:36Z",
+    "updated_at": "2026-12-24T16:18:36Z",
+    "expires_at": "2027-03-24T16:13:16Z",
+    "workflow_run": {
+      "id": 51619978853,
+      "repository_id": 1502252814,
+      "head_repository_id": 1502252814,
+      "head_branch": "main",
+      "head_sha": "98b4527526d850d61867a22e5509ae286bc94513"
+    }
+  },
+  "archive_sha256": "b1579ace7b8471b58d1b4a8cf7d899c0a1b0771452b6babc1c8d6ff154d92b80",
+  "checksum_entries": [
+    "IELTS-EVO-0.2.0.apk",
+    "README.md",
+    "RELEASE_NOTES.md",
+    "UPGRADE.md",
+    "build-info.json",
+    "build_info.py",
+    "collect_physical_evidence.py",
+    "collect_upgrade_evidence.py",
+    "physical-verification.json",
+    "run_device_checks.py",
+    "upgrade-baselines.json",
+    "upgrade_support.py",
+    "validation.json",
+    "verify_physical_upgrade_ui.py"
+  ],
+  "build": {
+    "source_commit": "98b4527526d850d61867a22e5509ae286bc94513",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 7,
+    "version_name": "0.2.0",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+    "run_attempt": "1",
+    "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+    "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "application_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+  "test_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+  "test_artifact": {
+    "id": 17781967836,
+    "node_id": "MDg6QXJ0aWZhY3QxNzc4MTk2NzgzNg==",
+    "name": "android-build",
+    "size_in_bytes": 13956396,
+    "url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17781967836",
+    "archive_download_url": "https://api.github.com/repos/k-undurkhaan-2/EVO-in-Android/actions/artifacts/17781967836/zip",
+    "expired": false,
+    "digest": "sha256:737a0caefe5ee42b9d5d73a1d5c93d7c174b7f31df02dee727125c7cc0d2535c",
+    "created_at": "2026-12-24T16:02:42Z",
+    "updated_at": "2026-12-24T16:02:42Z",
+    "expires_at": "2027-03-24T15:59:07Z",
+    "workflow_run": {
+      "id": 51619978853,
+      "repository_id": 1502252814,
+      "head_repository_id": 1502252814,
+      "head_branch": "main",
+      "head_sha": "98b4527526d850d61867a22e5509ae286bc94513"
+    }
+  }
+}
