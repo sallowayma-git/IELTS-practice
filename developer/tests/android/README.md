@@ -1,5 +1,9 @@
 # Android verification
 
+The [stable recovery guide](../../../apps/android/RECOVERY.md) and
+[P3-05 exercise report](reports/p3-05/README.md) document recovery against the
+accepted original stable artifact, with fresh emulator and preserving device evidence.
+
 P3-04 delivers internal stable **0.2.0 / 7**. The current gate retains **219
 device executions** and six observed process interruptions, expands to **fourteen
 original-APK upgrades**, and requires **six forward and four reverse backup file

@@ -1,0 +1,78 @@
+name: Stable recovery guide
+
+on:
+  pull_request:
+    paths:
+      - apps/android/RECOVERY.md
+      - developer/tests/android/run_recovery_guide_checks.py
+      - developer/tests/android/verify_recovery_guide_evidence.py
+      - developer/tests/android/test_recovery_guide.py
+      - .github/workflows/recovery-guide.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: recovery-guide-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exercise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['26', '37.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - name: Download accepted original archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sdkmanager 'build-tools;37.0.0' platform-tools
+          python developer/tests/android/reports/p3-04/download_evidence.py --run 51619978853 --name android-stable-kit --output originals
+          python developer/tests/android/reports/p3-04/download_evidence.py --run 51619978853 --name android-build --output originals
+          python developer/tests/android/verify_recovery_guide_evidence.py originals --root originals
+      - name: Prepare disposable emulator
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "system-images;android-$API;default;x86_64" emulator
+          echo no | avdmanager create avd -n recovery -k "system-images;android-$API;default;x86_64" --device pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -avd recovery -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
+          emulator_pid=$!
+          sleep 2
+          if ! kill -0 "$emulator_pid" 2>/dev/null; then cat emulator.log; exit 1; fi
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell wm size 1080x2400
+          adb shell wm density 420
+      - name: Exercise the guide without rebuilding the stable APK
+        run: |
+          python developer/tests/android/run_recovery_guide_checks.py --serial emulator-5554 --apk originals/android-stable-kit/IELTS-EVO-0.2.0.apk --test-apk originals/android-build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info originals/android-stable-kit/build-info.json --output recovery-evidence
+          python developer/tests/android/verify_recovery_guide_evidence.py exercise --root recovery-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-recovery-guide-${{ matrix.api }}
+          retention-days: 90
+          path: |
+            recovery-evidence/
+            originals/.downloads/*.json
+            originals/original-verification.json
+            emulator.log
