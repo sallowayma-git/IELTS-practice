@@ -10,7 +10,7 @@ from backup_compatibility import verify_export
 from build_info import sha256
 from run_device_checks import instrumentation_passed
 from run_recovery_guide_checks import APK, TEST_APK, SOURCE, RUN, GUIDE, validate_originals
-from upgrade_support import compare_snapshots, database_snapshot, snapshot_summary, write_json
+from upgrade_support import compare_snapshots, database_snapshot, png_dimensions, snapshot_summary, write_json
 
 
 def read(path):
@@ -80,7 +80,8 @@ def exercise(root):
     required = {"seed-and-test-provider-export", "downloads-export", "different-local-seed",
                 "preview-and-confirmation-cancel", "different-local-restore", "idempotent-restore", "fresh-install-restore",
                 "export-faults", "restore-coordination", "transaction-failures", "restore-picker-empty-and-failures",
-                "export-provider-failures", "dark-large-font-both-orientations"}
+                "export-provider-failures", "dark-large-font-both-orientations",
+                "unknown-operation-state", "unreadable-operation-record", "committed-cleanup-warning"}
     required.update("reject-" + name for name in ("wrong-package", "wrong-format", "wrong-database", "wrong-checksum",
                                                  "oversize-manifest", "oversize-payload", "truncated", "oversize-archive"))
     required.update(stage + suffix for stage in ("reading", "transaction", "committed")
@@ -89,6 +90,13 @@ def exercise(root):
         raise ValueError("Missing, duplicate or failed recovery scenarios")
     if not report["commands"] or not all(item["passed"] for item in report["commands"]):
         raise ValueError("Failed commands cannot be counted as passing evidence")
+    for item in report["commands"]:
+        log = root / "commands" / item["log"]
+        if not log.resolve().is_relative_to((root / "commands").resolve()) or not log.is_file():
+            raise ValueError("Missing raw command evidence")
+    for name in ("downloads-export-verified", "different-local-restore", "idempotent-restore", "fresh-install-restore",
+                 "unknown-operation-state", "unreadable-operation-record", "committed-cleanup-warning"):
+        png_dimensions((root / "commands" / (name + ".png")).read_bytes())
     if not report.get("preparation", {}).get("passed") or not report.get("window", {}).get("passed"):
         raise ValueError("Missing emulator readiness evidence")
     tests = 0
@@ -102,10 +110,17 @@ def exercise(root):
             event = item["observation"]
             if not event["passed"] or not event["process_stopped"] or event["junit_pass"]:
                 raise ValueError("Interruption was incorrectly reported as a passing test")
+            stage = item["name"].removesuffix("-interruption")
+            log = (root / ("restore-" + stage + "-interrupted.txt")).read_text(encoding="utf-8")
+            if (event["checkpoint_observed"] != stage or not log.strip() or
+                    "OK (" in log or "INSTRUMENTATION_STATUS_CODE: 0" in log):
+                raise ValueError("Missing or incorrectly completed interruption log")
     source = snapshot(root, "source")
     verify_export(root / "stable-export.zip", source, report["build"])
     compare_snapshots(snapshot(root, "source-before-export"), source)
     local = snapshot(root, "different-local")
+    if local["tables"] == source["tables"] or local["preferences_sha256"] == source["preferences_sha256"]:
+        raise ValueError("Receiver data and display preferences must differ from the source")
     compare_snapshots(local, snapshot(root, "cancelled"))
     fresh = snapshot(root, "fresh-install")
     if any(value["rows"] for value in fresh["tables"].values()):
@@ -122,6 +137,12 @@ def exercise(root):
             file = root / "invalid-inputs" / (item["name"][7:] + ".zip")
             if sha256(file) != item["input_sha256"] or item["transferred_sha256"] != item["input_sha256"]:
                 raise ValueError("Rejected input changed")
+    warning = snapshot(root, "warning-baseline")
+    for name in ("unknown-operation-state", "unreadable-operation-record"):
+        compare_snapshots(warning, snapshot(root, name))
+    expected = dict(source, preferences_sha256=warning["preferences_sha256"])
+    compare_snapshots(expected, snapshot(root, "committed-cleanup-warning"))
+    compare_snapshots(expected, snapshot(root, "cleanup-warning-restart"))
     result = {"passed": True, "guide_sha256": sha256(GUIDE), "api": report["device"]["sdk"],
               "scenarios": len(checks), "instrumentation_tests": tests, "observed_interruptions": 3,
               "apk_sha256": APK, "test_apk_sha256": TEST_APK, "source": snapshot_summary(source)}

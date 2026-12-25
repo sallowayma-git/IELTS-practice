@@ -71,6 +71,7 @@ jobs:
         with:
           name: android-recovery-guide-${{ matrix.api }}
           retention-days: 90
+          include-hidden-files: true
           path: |
             recovery-evidence/
             originals/.downloads/*.json

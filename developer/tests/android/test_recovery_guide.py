@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from unittest.mock import patch
 import zipfile
 
 from run_recovery_guide_checks import (APK, TEST_APK, SOURCE, RUN, PACKAGE, PREVIEW_CERTIFICATE,
-                                       create_invalid_files, validate_originals, Downloads, RecoveryUi)
+                                       create_invalid_files, validate_originals, Downloads, RecoveryUi, Exercise)
 from run_device_checks import instrumentation_passed
 from upgrade_support import Adb
 from verify_recovery_guide_evidence import exercise
@@ -14,6 +15,21 @@ import xml.etree.ElementTree as ET
 
 
 class RecoveryEvidenceTests(unittest.TestCase):
+    def test_preference_wait_observes_durable_change_without_retrying_action(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        adb = Mock()
+        state = SimpleNamespace(adb=adb)
+        adb.run.side_effect = [b"before", b"before", b"after"]
+        with patch("run_recovery_guide_checks.time.sleep"):
+            Exercise.wait_for_preferences_change(state, hashlib.sha256(b"before").hexdigest())
+        self.assertEqual(adb.run.call_count, 3)
+        self.assertTrue(all(call.args[1:5] == ("exec-out", "run-as", PACKAGE, "cat") for call in adb.run.call_args_list))
+        adb.run.side_effect = None
+        adb.run.return_value = b"before"
+        with patch("run_recovery_guide_checks.time.sleep"), self.assertRaises(ValueError):
+            Exercise.wait_for_preferences_change(state, hashlib.sha256(b"before").hexdigest())
+
     def metadata(self):
         return dict(source_commit=SOURCE, ci_run=RUN, package=PACKAGE, version_name="0.2.0", version_code=7,
                     apk_sha256=APK, test_apk_sha256=TEST_APK, certificate_sha256=PREVIEW_CERTIFICATE,

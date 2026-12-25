@@ -184,6 +184,17 @@ class Exercise:
         self.adb.launch()
         self.ui.click("设置")
 
+    def wait_for_preferences_change(self, previous):
+        # The UI launches an asynchronous DataStore write. Do not force-stop it
+        # immediately after the tap, or retry the tap to manufacture a result.
+        for _ in range(40):
+            current = self.adb.run("observe-preferences-write", "exec-out", "run-as", PACKAGE,
+                                   "cat", "files/datastore/display.preferences_pb", binary=True)
+            if hashlib.sha256(current).hexdigest() != previous:
+                return
+            time.sleep(.25)
+        raise ValueError("Receiver display preference did not persist after the observed tap")
+
     def instrument(self, name, methods, expected=1, extra=()):
         output = self.adb.run(name, "shell", "am", "instrument", "-w", "-r", "-e", "class",
                               methods, *extra, RUNNER, timeout=600)
@@ -244,6 +255,7 @@ class Exercise:
         self.instrument("different-local-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
         self.settings()
         self.ui.click("深色", scroll=True)
+        self.wait_for_preferences_change(source["preferences_sha256"])
         local = self.snapshot("different-local")
         if local["tables"] == source["tables"] or local["preferences_sha256"] == source["preferences_sha256"]:
             raise ValueError("Recovery must exercise different local data and preferences")
@@ -315,6 +327,60 @@ class Exercise:
             if self.adb.run("verify-font", "shell", "settings", "get", "system", "font_scale") != original:
                 raise ValueError("Font setting cleanup failed")
 
+    def recovery_warnings(self):
+        # Synthetic fault injection only, after execute() has verified a fresh
+        # emulator. No user backup is edited and no application code is changed.
+        before = self.snapshot("warning-baseline")
+        for name, payload, message in (
+                ("unknown-operation-state", json.dumps({"id": "p305-unknown", "before": "0"*64, "after": "1"*64}),
+                 "当前数据与操作记录不同"),
+                ("unreadable-operation-record", "{invalid", "无法核验上次恢复或清理临时文件")):
+            self.adb.run("inject-" + name, "shell", "run-as", PACKAGE, "sh", "-c",
+                         "'cat > files/restore-operation.json'", input_bytes=payload.encode())
+            try:
+                self.adb.launch()
+                if name == "unknown-operation-state":
+                    self.ui.expect(message)
+                    self.ui.click("前往备份设置")
+                else:
+                    self.ui.click("设置")
+                self.ui.nodes(lambda node: message in self.ui.text(node), scroll=True)
+                self.adb.screenshot(name)
+                after = self.snapshot(name)
+                self.record(name, "fault-injection", message=message, comparison=compare_snapshots(before, after))
+            finally:
+                self.adb.stop()
+                self.adb.run("remove-synthetic-operation-record", "shell", "run-as", PACKAGE,
+                             "rm", "-f", "files/restore-operation.json")
+        source = snapshot_summary(before)  # Keep this evidence distinct from a normal restore.
+        archive = self.args.output / "stable-export.zip"
+        original = json.loads((self.args.output / "source/rows.json").read_text(encoding="utf-8"))
+        expected = self.preview(archive, original, before)
+        directory = "cache/learning-restore-staging"
+        mode = self.adb.run("staging-mode", "shell", "run-as", PACKAGE, "stat", "-c", "%a", directory)
+        if not re.fullmatch(r"[0-7]{3}", mode):
+            raise ValueError("Cannot preserve staging directory permissions")
+        try:
+            self.adb.run("inject-staging-cleanup-denial", "shell", "run-as", PACKAGE, "chmod", "500", directory)
+            self.ui.click("恢复此备份", scroll=True)
+            self.ui.click("确认覆盖并恢复")
+            self.ui.expect("学习数据已完整恢复")
+            self.ui.expect("临时文件未能清理")
+            self.adb.screenshot("committed-cleanup-warning")
+            restored = self.snapshot("committed-cleanup-warning")
+            comparison = compare_snapshots(expected, restored)
+        finally:
+            self.adb.run("restore-staging-mode", "shell", "run-as", PACKAGE, "chmod", mode, directory)
+            if self.adb.run("verify-staging-mode", "shell", "run-as", PACKAGE, "stat", "-c", "%a", directory) != mode:
+                raise ValueError("Staging permission cleanup failed")
+        self.settings()
+        self.ui.nodes(self.ui.text_is("选择备份并恢复"), scroll=True)
+        if self.adb.run("verify-staging-cleaned", "shell", "run-as", PACKAGE, "ls", "-A", directory):
+            raise ValueError("Restart did not clean the retained staging file")
+        restarted = self.snapshot("cleanup-warning-restart")
+        self.record("committed-cleanup-warning", "fault-injection", before=source,
+                    comparison=comparison, restart=compare_snapshots(restored, restarted))
+
     def execute(self):
         try:
             self.report["device"] = self.adb.identify("emulator")
@@ -334,6 +400,7 @@ class Exercise:
             prepare_emulator_window(lambda label, *cmd: self.adb.run(label, *cmd), self.report["device"]["sdk"], window)
             self.journey()
             self.faults()
+            self.recovery_warnings()
             self.layout()
             self.adb.run("test-screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", self.args.output)
             self.report["passed"] = all(item["passed"] for item in self.adb.commands)
