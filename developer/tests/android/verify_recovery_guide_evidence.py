@@ -120,7 +120,7 @@ def exercise(root):
         if item["name"].startswith("reject-"):
             compare_snapshots(dict(source, preferences_sha256=fresh["preferences_sha256"]), snapshot(root, item["name"]))
             file = root / "invalid-inputs" / (item["name"][7:] + ".zip")
-            if sha256(file) != item["input_sha256"]:
+            if sha256(file) != item["input_sha256"] or item["transferred_sha256"] != item["input_sha256"]:
                 raise ValueError("Rejected input changed")
     result = {"passed": True, "guide_sha256": sha256(GUIDE), "api": report["device"]["sdk"],
               "scenarios": len(checks), "instrumentation_tests": tests, "observed_interruptions": 3,

@@ -266,15 +266,25 @@ class Exercise:
             raise ValueError("Fresh installation must contain no learning data")
         restored = self.restore("fresh-install-restore", archive, source, fresh)
         for name, path in create_invalid_files(archive, self.args.output / "invalid-inputs").items():
-            self.adb.run("push-invalid-backup", "push", path, "/sdcard/Download/p305-recovery.zip")
+            filename = "p305-" + name + ".zip"
+            destination = "/sdcard/Download/" + filename
+            self.adb.run("push-invalid-backup", "push", path, destination)
+            transferred = self.adb.run("readback-invalid-backup", "exec-out", "cat", destination, binary=True)
+            transferred_digest = hashlib.sha256(transferred).hexdigest()
+            if transferred_digest != sha256(path):
+                raise ValueError("Rejected file transport differs from the intended test input")
             self.settings()
             self.ui.click("选择备份并恢复", scroll=True)
-            self.picker.select("p305-recovery.zip")
+            self.picker.select(filename)
             self.ui.expect("学习数据未改变")
-            if name.startswith("oversize"):
-                self.ui.expect("超过当前恢复大小上限")
+            expected_message = ("超过当前恢复大小上限" if name.startswith("oversize") else
+                                "此备份来自其他应用包" if name == "wrong-package" else
+                                "此备份格式或数据库版本不受支持" if name in ("wrong-format", "wrong-database") else
+                                "备份无法读取或内容无效")
+            self.ui.expect(expected_message)
             after = self.snapshot("reject-" + name)
-            self.record("reject-" + name, "system-picker", input_sha256=sha256(path), comparison=compare_snapshots(restored, after))
+            self.record("reject-" + name, "system-picker", input_sha256=sha256(path),
+                        transferred_sha256=transferred_digest, message=expected_message, comparison=compare_snapshots(restored, after))
 
     def faults(self):
         for name, class_name, count in (("export-faults", "BackupViewModelTest", 4),
