@@ -1,0 +1,198 @@
+{
+  "recorded_at": "2026-12-26T05:56:16.295509+00:00",
+  "bidirectional_links": [
+    {
+      "pullRequest": {
+        "number": 38,
+        "state": "MERGED",
+        "merged": true,
+        "mergeCommit": {
+          "oid": "a92578db8b0e08837a47dfac03530e51031d6139"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 32
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 32,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 38
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 39,
+        "state": "MERGED",
+        "merged": true,
+        "mergeCommit": {
+          "oid": "e668e9c2d07a92ee1b3e400d2583be1375b58033"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 33
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 33,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 39
+            },
+            {
+              "number": 40
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 40,
+        "state": "MERGED",
+        "merged": true,
+        "mergeCommit": {
+          "oid": "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 33
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 33,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 39
+            },
+            {
+              "number": 40
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 41,
+        "state": "MERGED",
+        "merged": true,
+        "mergeCommit": {
+          "oid": "e0ee89f414da7f997df31be815f1035c7d4277ea"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 34
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 34,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 41
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 42,
+        "state": "MERGED",
+        "merged": true,
+        "mergeCommit": {
+          "oid": "98b4527526d850d61867a22e5509ae286bc94513"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 35
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 35,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 42
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 43,
+        "state": "MERGED",
+        "merged": true,
+        "mergeCommit": {
+          "oid": "ff72667e47714411bc21d10ffdabafc40c093025"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 36
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 36,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 43
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 44,
+        "state": "OPEN",
+        "merged": false,
+        "mergeCommit": null,
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 37
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 37,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 44
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

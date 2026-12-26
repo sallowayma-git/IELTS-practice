@@ -1,0 +1,288 @@
+{
+  "apis": [
+    {
+      "api": "26",
+      "scenarios": 33,
+      "instrumentation_tests": 30,
+      "observed_interruptions": 3,
+      "raw_data_rechecked": true,
+      "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d"
+    },
+    {
+      "api": "37",
+      "scenarios": 33,
+      "instrumentation_tests": 30,
+      "observed_interruptions": 3,
+      "raw_data_rechecked": true,
+      "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d"
+    }
+  ],
+  "scenarios": 66,
+  "instrumentation_tests": 60,
+  "observed_interruptions": 6,
+  "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d",
+  "passed": true,
+  "recorded_at": "2026-12-26T05:25:47.567584+00:00",
+  "kind": "guide",
+  "source": "ff72667e47714411bc21d10ffdabafc40c093025",
+  "workflow": {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-25T06:24:53Z",
+    "event": "workflow_dispatch",
+    "headSha": "ff72667e47714411bc21d10ffdabafc40c093025",
+    "jobs": [
+      {
+        "completedAt": "2026-12-25T06:34:00Z",
+        "conclusion": "success",
+        "databaseId": 159946002780,
+        "name": "exercise (26)",
+        "startedAt": "2026-12-25T06:25:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-25T06:25:05Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-25T06:25:02Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:07Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "startedAt": "2026-12-25T06:25:05Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:08Z",
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 3,
+            "startedAt": "2026-12-25T06:25:07Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:08Z",
+            "conclusion": "success",
+            "name": "Run actions/setup-java@v4",
+            "number": 4,
+            "startedAt": "2026-12-25T06:25:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:15Z",
+            "conclusion": "success",
+            "name": "Run android-actions/setup-android@v3",
+            "number": 5,
+            "startedAt": "2026-12-25T06:25:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:26Z",
+            "conclusion": "success",
+            "name": "Download accepted original archives",
+            "number": 6,
+            "startedAt": "2026-12-25T06:25:15Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:26:43Z",
+            "conclusion": "success",
+            "name": "Prepare disposable emulator",
+            "number": 7,
+            "startedAt": "2026-12-25T06:25:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:33:54Z",
+            "conclusion": "success",
+            "name": "Exercise the guide without rebuilding the stable APK",
+            "number": 8,
+            "startedAt": "2026-12-25T06:26:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:33:57Z",
+            "conclusion": "success",
+            "name": "Run actions/upload-artifact@v4",
+            "number": 9,
+            "startedAt": "2026-12-25T06:33:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:33:58Z",
+            "conclusion": "success",
+            "name": "Post Run actions/setup-java@v4",
+            "number": 16,
+            "startedAt": "2026-12-25T06:33:57Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:33:58Z",
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 17,
+            "startedAt": "2026-12-25T06:33:58Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:33:58Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 18,
+            "startedAt": "2026-12-25T06:33:58Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:33:58Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "startedAt": "2026-12-25T06:33:58Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717/job/159946002780"
+      },
+      {
+        "completedAt": "2026-12-25T06:40:39Z",
+        "conclusion": "success",
+        "databaseId": 159946003119,
+        "name": "exercise (37.0)",
+        "startedAt": "2026-12-25T06:25:02Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-25T06:25:04Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-25T06:25:03Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:07Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "startedAt": "2026-12-25T06:25:04Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:07Z",
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 3,
+            "startedAt": "2026-12-25T06:25:07Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:08Z",
+            "conclusion": "success",
+            "name": "Run actions/setup-java@v4",
+            "number": 4,
+            "startedAt": "2026-12-25T06:25:07Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:16Z",
+            "conclusion": "success",
+            "name": "Run android-actions/setup-android@v3",
+            "number": 5,
+            "startedAt": "2026-12-25T06:25:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:25:25Z",
+            "conclusion": "success",
+            "name": "Download accepted original archives",
+            "number": 6,
+            "startedAt": "2026-12-25T06:25:16Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:26:30Z",
+            "conclusion": "success",
+            "name": "Prepare disposable emulator",
+            "number": 7,
+            "startedAt": "2026-12-25T06:25:25Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:40:30Z",
+            "conclusion": "success",
+            "name": "Exercise the guide without rebuilding the stable APK",
+            "number": 8,
+            "startedAt": "2026-12-25T06:26:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:40:36Z",
+            "conclusion": "success",
+            "name": "Run actions/upload-artifact@v4",
+            "number": 9,
+            "startedAt": "2026-12-25T06:40:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:40:36Z",
+            "conclusion": "success",
+            "name": "Post Run actions/setup-java@v4",
+            "number": 16,
+            "startedAt": "2026-12-25T06:40:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:40:36Z",
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 17,
+            "startedAt": "2026-12-25T06:40:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:40:37Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 18,
+            "startedAt": "2026-12-25T06:40:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-25T06:40:37Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "startedAt": "2026-12-25T06:40:37Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717/job/159946003119"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717"
+  },
+  "artifacts": [
+    {
+      "name": "android-recovery-guide-37.0",
+      "id": 17830887542,
+      "digest": "sha256:d738b0fd631c6a883c395a46b812432dcf349e20cd75f7b378b55e214a10574f",
+      "created_at": "2026-12-25T06:40:35Z",
+      "expires_at": "2027-03-25T06:24:54Z",
+      "superseded": false
+    },
+    {
+      "name": "android-recovery-guide-26",
+      "id": 17830616835,
+      "digest": "sha256:22280b160c34068330a59eb801dff305ece9a5cec909016bdc3a504bb38f9428",
+      "created_at": "2026-12-25T06:33:57Z",
+      "expires_at": "2027-03-25T06:24:54Z",
+      "superseded": false
+    }
+  ],
+  "operation": "Independent recheck of retained original bytes; no new device execution"
+}

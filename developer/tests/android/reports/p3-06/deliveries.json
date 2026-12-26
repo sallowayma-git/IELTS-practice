@@ -1,0 +1,307 @@
+{
+  "recorded_at": "2026-12-26T05:56:16.295509+00:00",
+  "tested_source": "ff72667e47714411bc21d10ffdabafc40c093025",
+  "accepted": 5,
+  "required": 6,
+  "additional_deliveries": [],
+  "open_phase_prs": [
+    44
+  ],
+  "deliveries": [
+    {
+      "key": "P3-01",
+      "number": 32,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/32",
+      "criteria": [
+        "Export every persisted draft, attempt, annotation and annotation-version snapshot through a consistent read-only Room transaction; preserve identifiers, revisions, timestamps, original JSON and content relationships. Display preferences are excluded and Room schema remains 2.",
+        "Provide an unencrypted version-1 ZIP/JSON backup through the system document picker, with manifest counts, provenance and payload integrity verification. Validate the private archive before selection and read back the destination before reporting success.",
+        "Handle empty data, cancellation, failed writes or verification, duplicate actions, rotation and process interruption without changing learning data or claiming an incomplete backup succeeded.",
+        "Deliver internal beta 0.2.0-beta.3 (version code 4), fresh automated and preserving physical-device evidence, and eight original-APK upgrade paths on API 26/37 including the independently accepted beta.2. Preserve the package ID and authorized preview certificate.",
+        "Submit the implementation and evidence for review. Independently accept the integrated delivery only after separately authorized merge and integrated-source/Source-to-Base verification."
+      ],
+      "dependencies": [
+        "P2"
+      ],
+      "state": "closed",
+      "state_reason": "completed",
+      "project": {
+        "Status": "Done",
+        "Phase": "P3",
+        "Workstream": "Data",
+        "Priority": "P1",
+        "Health": "On track",
+        "Start date": "2026-12-23",
+        "Target date": "2026-12-23"
+      },
+      "assignees": [
+        "k-undurkhaan-2"
+      ],
+      "milestone": 3,
+      "accepted_source": "a92578db8b0e08837a47dfac03530e51031d6139",
+      "primary_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51350284600",
+      "pull_requests": [
+        38
+      ],
+      "acceptance_text_sha256": "aafcdd09aa7423f9da392461dd7707b21cb4f5c6c9309d9a102bb22484722cc7",
+      "evidence_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51347167377",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51347167510",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51347167577",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51350284600",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51350284600/artifacts/17668284435",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51350284600/artifacts/17670274511",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/a92578db8b0e08837a47dfac03530e51031d6139/developer/tests/android/BACKUP_FORMAT.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/a92578db8b0e08837a47dfac03530e51031d6139/developer/tests/android/reports/p3-01/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/a92578db8b0e08837a47dfac03530e51031d6139",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/38",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/38#issuecomment-7994574283",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/a92578db8b0e08837a47dfac03530e51031d6139"
+      ]
+    },
+    {
+      "key": "P3-02",
+      "number": 33,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/33",
+      "criteria": [
+        "Select and privately stage a backup through OpenDocument, validate the current package, evo-learning-backup format 1 and database 2, and preview provenance plus four backup/local counts. Bound actual ZIP bytes to 32 MiB, manifest to 64 KiB and decompressed payload to 32 MiB; reject invalid fields, entries, checksums, counts, duplicate IDs and references before modifying data.",
+        "Require a separate explicit confirmation for complete replacement of drafts, attempts, annotations and article versions; empty backups explicitly clear these categories and appearance settings remain local. Preserve IDs, revisions, timestamps, raw JSON, score snapshots and content-version relationships in one verified Room transaction without changing schema 2.",
+        "Recheck staged bytes and the preview fingerprint, refresh stale previews and require confirmation again. Coordinate all learning-data writes, drain old saves and invalidate old sessions after success. Serialize export/restore, retain rotation state, ignore repeated actions and wait for an entered transaction to finish.",
+        "Persist minimal operation fingerprints, classify complete old/new state after restart, clean staging without replay, and distinguish rollback from cleanup failure after commit. Verify failure, cancellation, retry, empty and idempotent replacement, raw snapshots, orphan versions, old-save isolation and real process termination during reading, transaction and after commit on API 26/37, including dark and 200% font flows.",
+        "Deliver 0.2.0-beta.4 (version code 5), retain all eight original-APK upgrade paths and add independently accepted original beta.3 on API 26/37 using run 51350284600 artifact 17668284435. Verify that the original application actually exports a file beta.4 can preview and restore. Complete content, Python, JVM, Lint, APK and expanded device-matrix gates.",
+        "On the authorized HONOR tablet, retain stopped raw data/preferences and an independently verified backup, perform a preserving upgrade, preview/cancel and a same-source restore, compare all four tables after restore and restart, and inspect drafts/history/annotations in both orientations. Keep real databases and archives local and publish sanitized evidence.",
+        "Submit the signed implementation, beta kit and complete evidence in a natively linked review PR. Stop at review submission; merge and independent integrated acceptance require separate authorization. P3-03 through P3-06 retain their own scope."
+      ],
+      "dependencies": [
+        "P3-01"
+      ],
+      "state": "closed",
+      "state_reason": "completed",
+      "project": {
+        "Status": "Done",
+        "Phase": "P3",
+        "Workstream": "Data",
+        "Priority": "P1",
+        "Health": "On track",
+        "Start date": "2026-12-24",
+        "Target date": "2026-12-24"
+      },
+      "assignees": [
+        "k-undurkhaan-2"
+      ],
+      "milestone": 3,
+      "accepted_source": "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+      "primary_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561434956",
+      "pull_requests": [
+        39,
+        40
+      ],
+      "acceptance_text_sha256": "0672d3f9004dc30069df5a9a9c099ed44b15e6b37dadd9f7be7113b0e51343c6",
+      "evidence_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51551528829",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51551528936",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51554992993",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51555028593",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561431390",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561431396",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561434956",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561434956/artifacts/17756199757",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51561434956/artifacts/17757833118",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b/developer/tests/android/BACKUP_FORMAT.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b/developer/tests/android/reports/p3-02/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b/developer/tests/android/reports/p3-02/UPGRADE.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b/developer/tests/android/reports/p3-02/physical/verification.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/39",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/40",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/40#issuecomment-8028555183",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b"
+      ]
+    },
+    {
+      "key": "P3-03",
+      "number": 34,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/34",
+      "criteria": [
+        "Deliver internal 0.2.0-beta.5 (version code 6) with the existing preview package and signing authority, Room schema 2 and backup format 1. Verify twelve original-APK upgrades on API 26/37 from P1, P2-04, P2-05, beta.2, beta.3 and independently accepted beta.4; never rebuild historical baselines. Pin beta.4 to source 1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b, run 51561434956 and artifact 17756199757.",
+        "Verify empty and populated schema 1-to-2 migrations, every stored learning-data column, raw JSON, revisions, timestamps, score snapshots, annotation relationships and local appearance settings. Each upgraded dataset must survive actual export, replacement with different data, production import/restore and independent process restart.",
+        "Verify actual original beta.3 and beta.4 exports restore in beta.5, and actual beta.5 exports restore in an unchanged original beta.4 on fresh API 26/37 emulators without APK downgrade. Preserve archive bytes and provenance; independently compare exported data, source database, restored database and restart state.",
+        "Pass content, Python, project lifecycle, JVM, Lint, APK and complete device gates, retaining the existing 215 executions and adding migration cases. Preserve failure, cancellation, empty/idempotent restore, rollback, obsolete-save isolation and six observed process interruption/restart gates. Require complete exact-build upgrade and compatibility evidence before packaging the tested APK.",
+        "Archive reproducible source, original-artifact, candidate APK/signing and synthetic backup identities with logs, machine-readable results and internal beta instructions. Resolve blocking data-loss or compatibility regressions. This delivery covers API 26/37; physical HONOR verification belongs to stable-artifact delivery.",
+        "Submit signed English commits, a verified beta kit and evidence through a natively linked review PR. Stop at In Review; merge requires separate authorization and delivery acceptance requires fresh main and Source-to-Base verification. Preserve the remaining P3 delivery scope and metadata."
+      ],
+      "dependencies": [
+        "P3-02"
+      ],
+      "state": "closed",
+      "state_reason": "completed",
+      "project": {
+        "Status": "Done",
+        "Phase": "P3",
+        "Workstream": "Data",
+        "Priority": "P1",
+        "Health": "On track",
+        "Start date": "2026-12-24",
+        "Target date": "2026-12-24"
+      },
+      "assignees": [
+        "k-undurkhaan-2"
+      ],
+      "milestone": 3,
+      "accepted_source": "e0ee89f414da7f997df31be815f1035c7d4277ea",
+      "primary_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51591224040",
+      "pull_requests": [
+        41
+      ],
+      "acceptance_text_sha256": "49dfcb88d0d9637974601eff084615c52326c53627b4aeed41f17f99395edeb9",
+      "evidence_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51591173490",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51591173508",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51591224040",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51591224040/artifacts/17771616173",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/e0ee89f414da7f997df31be815f1035c7d4277ea/developer/tests/android/reports/p3-03/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/e0ee89f414da7f997df31be815f1035c7d4277ea/developer/tests/android/reports/p3-03/RELEASE_NOTES.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/e0ee89f414da7f997df31be815f1035c7d4277ea/developer/tests/android/reports/p3-03/UPGRADE.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/e0ee89f414da7f997df31be815f1035c7d4277ea/developer/tests/android/reports/p3-03/verify_evidence.py",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/41",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/41#issuecomment-8033017054",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/e0ee89f414da7f997df31be815f1035c7d4277ea"
+      ]
+    },
+    {
+      "key": "P3-04",
+      "number": 35,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/35",
+      "criteria": [
+        "Deliver internal stable 0.2.0 (version code 7) through an Actions stable kit with release notes, upgrade instructions, source/build provenance and integrity metadata. Preserve the existing Debug channel, org.ielts.evo.android.debug package, authorized preview certificate, Room schema 2, backup format 1 and reading behavior; store publishing and release-signing changes are excluded.",
+        "Pin independently accepted original beta.5 to source e0ee89f414da7f997df31be815f1035c7d4277ea, run 51591224040 and android-build artifact 17768914389. Verify fourteen original-APK upgrades on API 26/37 from P1, P2-04, P2-05, beta.2, beta.3, beta.4 and beta.5, including export/replacement/restore/restart and all stored columns and local preferences; never rebuild historical baselines.",
+        "Retain 219 device executions and six independently observed process interruptions/restarts. Verify six actual original beta.3/4/5 export-to-stable paths and four stable-export-to-original-beta.4/5 paths on API 26/37 with unchanged archives and no APK downgrade. Pass content, Python, lifecycle, JVM, Lint and APK gates.",
+        "On the authorized HONOR ELN-W09, save stopped raw data/preferences and an independently verified backup before preserving upgrade. Verify backup provenance/counts, preview/cancel, same-source restoration and restart by comparing all four tables, then reopen drafts/history/annotations in both orientations. Keep real databases, archives, identities and screenshots local; publish only sanitized evidence.",
+        "Package the exact tested APK without rebuilding it. Require complete automated reports and passing physical evidence bound to its APK digest, package, version and signer before generating android-stable-kit. Independently download and verify the distributed kit, every checksum entry, signature and provenance; retain evidence for at least 90 days and repeat physical checks whenever APK bytes change.",
+        "Submit signed English commits, a natively linked review PR and complete evidence, then stop at In Review. Merge requires separate authorization; independent acceptance requires fresh-main validation and Source-to-Base original-commit publication verification. P3-05 owns the formal recovery guide and P3-06 owns phase acceptance; preserve their metadata and scope."
+      ],
+      "dependencies": [
+        "P3-03"
+      ],
+      "state": "closed",
+      "state_reason": "completed",
+      "project": {
+        "Status": "Done",
+        "Phase": "P3",
+        "Workstream": "Release",
+        "Priority": "P1",
+        "Health": "On track",
+        "Start date": "2026-12-24",
+        "Target date": "2026-12-25"
+      },
+      "assignees": [
+        "k-undurkhaan-2"
+      ],
+      "milestone": 3,
+      "accepted_source": "98b4527526d850d61867a22e5509ae286bc94513",
+      "primary_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+      "pull_requests": [
+        42
+      ],
+      "acceptance_text_sha256": "2fd4c5983987483784d38c87c5279c0750a677034648ea6bcf1571e626ae7374",
+      "evidence_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619925034",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619925213",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/artifacts/17781908628",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/artifacts/17783675980",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159555378075",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/98b4527526d850d61867a22e5509ae286bc94513/developer/tests/android/reports/p3-04/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/98b4527526d850d61867a22e5509ae286bc94513/developer/tests/android/reports/p3-04/RELEASE_NOTES.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/98b4527526d850d61867a22e5509ae286bc94513/developer/tests/android/reports/p3-04/UPGRADE.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/98b4527526d850d61867a22e5509ae286bc94513/developer/tests/android/reports/p3-04/physical/verification.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/98b4527526d850d61867a22e5509ae286bc94513/developer/tests/android/reports/p3-04/verify_evidence.py",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/42",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/42#issuecomment-8037781142",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/98b4527526d850d61867a22e5509ae286bc94513"
+      ]
+    },
+    {
+      "key": "P3-05",
+      "number": 36,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/36",
+      "criteria": [
+        "Publish backup and recovery instructions exercised against the actual stable reading artifact.",
+        "Explain included data, unencrypted-file handling, compatibility decisions and recovery from failed or interrupted operations.",
+        "Retain execution evidence for the documented steps and clearly state supported recovery boundaries."
+      ],
+      "dependencies": [
+        "P3-02",
+        "P3-04"
+      ],
+      "state": "closed",
+      "state_reason": "completed",
+      "project": {
+        "Status": "Done",
+        "Phase": "P3",
+        "Workstream": "Release",
+        "Priority": "P1",
+        "Health": "On track",
+        "Start date": "2026-12-25",
+        "Target date": "2026-12-25"
+      },
+      "assignees": [
+        "k-undurkhaan-2"
+      ],
+      "milestone": 3,
+      "accepted_source": "ff72667e47714411bc21d10ffdabafc40c093025",
+      "primary_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717",
+      "pull_requests": [
+        43
+      ],
+      "acceptance_text_sha256": "f1e69acb60091989972bc9419a00b322527e5f9436b12b0bb171199633c420d8",
+      "evidence_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/artifacts/17783675980",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51730468651",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121327",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121355",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717/artifacts/17830616835",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717/artifacts/17830887542",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/ff72667e47714411bc21d10ffdabafc40c093025/apps/android/RECOVERY.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/ff72667e47714411bc21d10ffdabafc40c093025/developer/tests/android/reports/p3-05/EVIDENCE.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/ff72667e47714411bc21d10ffdabafc40c093025/developer/tests/android/reports/p3-05/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/ff72667e47714411bc21d10ffdabafc40c093025/developer/tests/android/reports/p3-05/physical/verification.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/ff72667e47714411bc21d10ffdabafc40c093025/developer/tests/android/reports/p3-05/verification.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/ff72667e47714411bc21d10ffdabafc40c093025",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/43",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/43#issuecomment-8058027271",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/ff72667e47714411bc21d10ffdabafc40c093025"
+      ]
+    },
+    {
+      "key": "P3-06",
+      "number": 37,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/37",
+      "criteria": [
+        "Collect independent acceptance and final integrated-source evidence for every mandatory and additional P3 delivery.",
+        "Verify the stable artifact, backup/restore, migrations, compatible upgrades and tested recovery guide with no unresolved blocker.",
+        "Complete phase review only after phase PRs are closed; record phase evidence and close the milestone through the documented lifecycle."
+      ],
+      "dependencies": [
+        "P3-04",
+        "P3-05"
+      ],
+      "state": "open",
+      "state_reason": null,
+      "project": {
+        "Status": "In Progress",
+        "Phase": "P3",
+        "Workstream": "Release",
+        "Priority": "P1",
+        "Health": "On track",
+        "Start date": "2026-12-26",
+        "Target date": "2026-12-26"
+      },
+      "assignees": [
+        "k-undurkhaan-2"
+      ],
+      "milestone": 3,
+      "acceptance": "Pending separately authorized report merge and exact-main verification"
+    }
+  ]
+}

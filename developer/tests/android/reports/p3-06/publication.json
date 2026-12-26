@@ -1,0 +1,312 @@
+{
+  "recorded_at": "2026-12-26T05:56:16.295509+00:00",
+  "source_main": "ff72667e47714411bc21d10ffdabafc40c093025",
+  "base_branch": "ff72667e47714411bc21d10ffdabafc40c093025",
+  "previous_accepted_phase": "c0fcf7b45cb95a2ad00b48671ef9b3ba08274c8a",
+  "publication_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121327",
+  "verified_commits": [
+    {
+      "sha": "ac30b6930de6c1c7ba268c801bba60b804d0d3cc",
+      "tree": "2454d63c7442b34ef4c79a735daeee51180f6ffb",
+      "parents": [
+        "c0fcf7b45cb95a2ad00b48671ef9b3ba08274c8a"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "a5aeee11780d95a63fa4b48c2240d205b93e113b",
+      "tree": "da57635f4ec32090898606144a12230c0852c865",
+      "parents": [
+        "ac30b6930de6c1c7ba268c801bba60b804d0d3cc"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "6fc625c11244a8f35216a9330eb1329d5d03059e",
+      "tree": "d31480104cd9d802d154624f03e31d10a30390ad",
+      "parents": [
+        "a5aeee11780d95a63fa4b48c2240d205b93e113b"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "ff8a8cc19cb25d5946b909f23dbba8f4eab86d90",
+      "tree": "8401f07ad8437120c882019792356b11f3993e2b",
+      "parents": [
+        "6fc625c11244a8f35216a9330eb1329d5d03059e"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "d9debf9df36bfa831bc564a77ee055f0c10ecfb3",
+      "tree": "13199ef447c64191b0f72f784dafed5b6acced39",
+      "parents": [
+        "ff8a8cc19cb25d5946b909f23dbba8f4eab86d90"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "a92578db8b0e08837a47dfac03530e51031d6139",
+      "tree": "13199ef447c64191b0f72f784dafed5b6acced39",
+      "parents": [
+        "c0fcf7b45cb95a2ad00b48671ef9b3ba08274c8a",
+        "d9debf9df36bfa831bc564a77ee055f0c10ecfb3"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "1f3b349d1c5ae48b65f074ca391516808cbfda64",
+      "tree": "1f1c79f0f087aee857c2f1a6f70d777802a73d0a",
+      "parents": [
+        "a92578db8b0e08837a47dfac03530e51031d6139"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "36c431c9610d7a65cd37de3683d690425d37d72a",
+      "tree": "a530591d230b38ba7296e0c1f4484dc5eee1b1fe",
+      "parents": [
+        "1f3b349d1c5ae48b65f074ca391516808cbfda64"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "d06cf49db71b16c5fa3982eaafc7e16d8069bd08",
+      "tree": "fc8d53b8cf1557999dda8449286efd4773519c7f",
+      "parents": [
+        "36c431c9610d7a65cd37de3683d690425d37d72a"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "d08891f7b2125fc7f2001959c8b4afa896eab654",
+      "tree": "660bc9e4df9827c4608d98dbec5e28621081d40f",
+      "parents": [
+        "d06cf49db71b16c5fa3982eaafc7e16d8069bd08"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "cea5ec245563a1f5ef707641e578040fef7bb4f3",
+      "tree": "a952ba7b301d7687e09697962c16b225477c6bda",
+      "parents": [
+        "d08891f7b2125fc7f2001959c8b4afa896eab654"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "9357abab16f7e28806a1c9343538df34b960362d",
+      "tree": "f94d8ce6b57c41bde9bff6bc704703ce3910fb27",
+      "parents": [
+        "cea5ec245563a1f5ef707641e578040fef7bb4f3"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "1bee255c2920d9e318fb1874e877231754d0ff7d",
+      "tree": "dc55ba34ca40d07363899f7a3b34434bab1dfbaf",
+      "parents": [
+        "9357abab16f7e28806a1c9343538df34b960362d"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "e668e9c2d07a92ee1b3e400d2583be1375b58033",
+      "tree": "dc55ba34ca40d07363899f7a3b34434bab1dfbaf",
+      "parents": [
+        "a92578db8b0e08837a47dfac03530e51031d6139",
+        "1bee255c2920d9e318fb1874e877231754d0ff7d"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "3f7b0e0d41a0d5e0bdba5d7da5ee30a54bdfce0c",
+      "tree": "df6380f042b0ef6570413fd3cf891b112aa09111",
+      "parents": [
+        "e668e9c2d07a92ee1b3e400d2583be1375b58033"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+      "tree": "df6380f042b0ef6570413fd3cf891b112aa09111",
+      "parents": [
+        "e668e9c2d07a92ee1b3e400d2583be1375b58033",
+        "3f7b0e0d41a0d5e0bdba5d7da5ee30a54bdfce0c"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "bab64ae2dfcee9bfd427dd251effbc301ce93179",
+      "tree": "22b2ac1771ad0ef7b211d90d27eedd8927c5c6f5",
+      "parents": [
+        "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "92b922040f29feacc2751699ac11b7d0756b181d",
+      "tree": "04f99b31c1133dbd1d57092a2905d044e1e5c4c1",
+      "parents": [
+        "bab64ae2dfcee9bfd427dd251effbc301ce93179"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "41adab3628662f7ce79d83612589bcc76c149e8c",
+      "tree": "c82aecd3f09a8b8f6da26f42f1e1add03efc5424",
+      "parents": [
+        "92b922040f29feacc2751699ac11b7d0756b181d"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "5d59f837da4dd171476ef72d476745aa86f656d1",
+      "tree": "196930f812f87264405b7e462918674d1db1d55f",
+      "parents": [
+        "41adab3628662f7ce79d83612589bcc76c149e8c"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "b7b6482cee0ca83ddd977b3e6a814641ae6660d4",
+      "tree": "bf92e2bfa6687f319dc6e526fddcacb61aedb86a",
+      "parents": [
+        "5d59f837da4dd171476ef72d476745aa86f656d1"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "e0ee89f414da7f997df31be815f1035c7d4277ea",
+      "tree": "bf92e2bfa6687f319dc6e526fddcacb61aedb86a",
+      "parents": [
+        "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+        "b7b6482cee0ca83ddd977b3e6a814641ae6660d4"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "2f21e9653c2661da967667d10ac6bc9ca5c4afa9",
+      "tree": "e5c2f02c74db0c76fdc80ae190c27f97d225b45e",
+      "parents": [
+        "e0ee89f414da7f997df31be815f1035c7d4277ea"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "b9fb2717384a9f80f1ffdec8c07105a471481506",
+      "tree": "f8ff48f2739a1d0688a79f0cbdf9c8482ee26cc3",
+      "parents": [
+        "2f21e9653c2661da967667d10ac6bc9ca5c4afa9"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "2fd7edf99dc7cd8dcd3a9cbd6669dbde17c0f507",
+      "tree": "67aa9dbefd474c0aa09fb0f5d7c8879a0982f195",
+      "parents": [
+        "b9fb2717384a9f80f1ffdec8c07105a471481506"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "98b4527526d850d61867a22e5509ae286bc94513",
+      "tree": "67aa9dbefd474c0aa09fb0f5d7c8879a0982f195",
+      "parents": [
+        "e0ee89f414da7f997df31be815f1035c7d4277ea",
+        "2fd7edf99dc7cd8dcd3a9cbd6669dbde17c0f507"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "98aa962c90ecdcd43e4e64ae083c7e2d007cb668",
+      "tree": "940192d9a39544a1e1b91c95fc613de1336e6c29",
+      "parents": [
+        "98b4527526d850d61867a22e5509ae286bc94513"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "d28289f063ee432654d5c43f96abb7e9cc9e934d",
+      "tree": "8fa87b294e208c81f1ab7eabf83b754f9688d00c",
+      "parents": [
+        "98aa962c90ecdcd43e4e64ae083c7e2d007cb668"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "09b5c51acd4ce7b9220439b5ae867748714d44bd",
+      "tree": "bf465246a5588839909b9734156d41a4cada73da",
+      "parents": [
+        "d28289f063ee432654d5c43f96abb7e9cc9e934d"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "a63a374133a37bbe288a6f55adde70f348cab8aa",
+      "tree": "2cdb1f1aa03344f206528741d2d9908c7c921a55",
+      "parents": [
+        "09b5c51acd4ce7b9220439b5ae867748714d44bd"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "6c3e44f03cc6e6955a93d2ad64c3fe2c22b4eb4d",
+      "tree": "6d0a46a625e43c9f976dbce42adf14931fe1df66",
+      "parents": [
+        "a63a374133a37bbe288a6f55adde70f348cab8aa"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "7c826fc393fac243eea377aa54ff7e494cb93a43",
+      "tree": "78c7cf20fdef028e288a379a6dfb0cc903a7b34a",
+      "parents": [
+        "6c3e44f03cc6e6955a93d2ad64c3fe2c22b4eb4d"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    },
+    {
+      "sha": "ff72667e47714411bc21d10ffdabafc40c093025",
+      "tree": "78c7cf20fdef028e288a379a6dfb0cc903a7b34a",
+      "parents": [
+        "98b4527526d850d61867a22e5509ae286bc94513",
+        "7c826fc393fac243eea377aa54ff7e494cb93a43"
+      ],
+      "metadata_and_signature_identical": true,
+      "both_signatures_verified": true
+    }
+  ]
+}
