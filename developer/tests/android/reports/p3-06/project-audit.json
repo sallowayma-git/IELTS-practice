@@ -44,6 +44,12 @@
     }
   },
   "latest_workflows": {
+    "Android / phase3/stable-reading-acceptance": {
+      "status": "in_progress",
+      "conclusion": null,
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51905675939",
+      "sha": "4063cd3d1db3d4b1ff2651bfffe5e795fb682026"
+    },
     "Android / main": {
       "status": "completed",
       "conclusion": "success",

@@ -64,6 +64,11 @@ and their merge commits are ancestors of the integrated source. The [read-only
 Project audit](project-audit.json) has no findings and records the 5/6 checkpoint.
 Historical references to later deliveries being Backlog remain historical facts.
 
+The report is submitted as [PR #44](https://github.com/k-undurkhaan-2/EVO-in-Android/pull/44),
+with its native Development link to #37 verified in both directions. It is the
+sole open P3 PR at this review checkpoint; P3 remains In Progress with five of
+six deliveries accepted and milestone 3 open.
+
 ## Raw verification and stable identity
 
 [Stable verification](stable-verification.json) checks the complete accepted

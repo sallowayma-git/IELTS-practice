@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-12-26T05:28:24.993229+00:00",
+  "recorded_at": "2026-12-26T05:56:16.295509+00:00",
   "bidirectional_links": [
     {
       "pullRequest": {
@@ -164,6 +164,31 @@
           "nodes": [
             {
               "number": 43
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pullRequest": {
+        "number": 44,
+        "state": "OPEN",
+        "merged": false,
+        "mergeCommit": null,
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 37
+            }
+          ]
+        }
+      },
+      "issue": {
+        "number": 37,
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            {
+              "number": 44
             }
           ]
         }
