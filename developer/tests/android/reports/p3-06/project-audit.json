@@ -1,0 +1,90 @@
+{
+  "project": "https://github.com/users/k-undurkhaan-2/projects/11",
+  "findings": [],
+  "progress": {
+    "P1": {
+      "accepted_deliveries": 1,
+      "deliveries": 1,
+      "status": "Done"
+    },
+    "P2": {
+      "accepted_deliveries": 8,
+      "deliveries": 8,
+      "status": "Done"
+    },
+    "P3": {
+      "accepted_deliveries": 5,
+      "deliveries": 6,
+      "status": "In Progress"
+    },
+    "P4": {
+      "accepted_deliveries": 0,
+      "deliveries": 0,
+      "status": "Backlog"
+    },
+    "P5": {
+      "accepted_deliveries": 0,
+      "deliveries": 0,
+      "status": "Backlog"
+    },
+    "P6": {
+      "accepted_deliveries": 0,
+      "deliveries": 0,
+      "status": "Backlog"
+    },
+    "P7": {
+      "accepted_deliveries": 0,
+      "deliveries": 0,
+      "status": "Backlog"
+    },
+    "P8": {
+      "accepted_deliveries": 0,
+      "deliveries": 0,
+      "status": "Backlog"
+    }
+  },
+  "latest_workflows": {
+    "Android / main": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121355",
+      "sha": "ff72667e47714411bc21d10ffdabafc40c093025"
+    },
+    "Android / phase3/recovery-guide": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51734704072",
+      "sha": "7c826fc393fac243eea377aa54ff7e494cb93a43"
+    },
+    "Android / phase3/stable-reading-release": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51611947181",
+      "sha": "2fd7edf99dc7cd8dcd3a9cbd6669dbde17c0f507"
+    },
+    "Android / phase3/migration-upgrade-verification": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51585674384",
+      "sha": "b7b6482cee0ca83ddd977b3e6a814641ae6660d4"
+    },
+    ".github/workflows/android.yml / phase3/migration-upgrade-verification": {
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51577997955",
+      "sha": "bab64ae2dfcee9bfd427dd251effbc301ce93179"
+    },
+    "Android / phase3/learning-data-backup-restore": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51555028593",
+      "sha": "3f7b0e0d41a0d5e0bdba5d7da5ee30a54bdfce0c"
+    },
+    "Publish original commits to Base / main": {
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121327",
+      "sha": "ff72667e47714411bc21d10ffdabafc40c093025"
+    }
+  }
+}

@@ -1,0 +1,1031 @@
+{
+  "passed": true,
+  "recorded_at": "2026-12-26T05:26:13.460078+00:00",
+  "build": {
+    "source_commit": "98b4527526d850d61867a22e5509ae286bc94513",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 7,
+    "version_name": "0.2.0",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+    "run_attempt": "1",
+    "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+    "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "build_job": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159553820534",
+  "workflow_attempt": 2,
+  "trusted_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+  "jobs": [
+    {
+      "name": "backup-compatibility (37.0, p3-beta5)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561064108"
+    },
+    {
+      "name": "backup-compatibility (26, p3-beta4)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561066049"
+    },
+    {
+      "name": "device (26, phone)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561066317"
+    },
+    {
+      "name": "backup-compatibility (37.0, p3-beta4)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561066829"
+    },
+    {
+      "name": "upgrade (37.0, p3-beta3)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561067051"
+    },
+    {
+      "name": "upgrade (26, p1)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561067253"
+    },
+    {
+      "name": "upgrade (26, p3-beta3)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561067267"
+    },
+    {
+      "name": "device (37.0, tablet)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561067379"
+    },
+    {
+      "name": "upgrade (37.0, p2-05)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561068066"
+    },
+    {
+      "name": "upgrade (37.0, p3-beta4)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561068112"
+    },
+    {
+      "name": "upgrade (26, p3-beta5)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561068346"
+    },
+    {
+      "name": "device (37.0, physical-tablet)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561068369"
+    },
+    {
+      "name": "upgrade (37.0, p3-beta5)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561069256"
+    },
+    {
+      "name": "device (26, baseline)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561115468"
+    },
+    {
+      "name": "device (37.0, physical-tablet-large-font)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561117522"
+    },
+    {
+      "name": "device (37.0, phone)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561118502"
+    },
+    {
+      "name": "device (37.0, compact)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561120481"
+    },
+    {
+      "name": "device (37.0, boundary)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561126412"
+    },
+    {
+      "name": "backup-compatibility (26, p3-beta5)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561126803"
+    },
+    {
+      "name": "device (37.0, baseline)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561130684"
+    },
+    {
+      "name": "upgrade (37.0, p2-04)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561130980"
+    },
+    {
+      "name": "device (37.0, tablet-large-font)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561131788"
+    },
+    {
+      "name": "device (37.0, compact-large-font)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561133598"
+    },
+    {
+      "name": "upgrade (37.0, p1)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561135102"
+    },
+    {
+      "name": "build",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561144302"
+    },
+    {
+      "name": "upgrade (26, p3-beta4)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561152601"
+    },
+    {
+      "name": "upgrade (26, p2-05)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561154795"
+    },
+    {
+      "name": "upgrade (37.0, p2-beta2)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561156010"
+    },
+    {
+      "name": "upgrade (26, p2-04)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561158159"
+    },
+    {
+      "name": "upgrade (26, p2-beta2)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159561159488"
+    },
+    {
+      "name": "package",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853/job/159563725070"
+    }
+  ],
+  "reading_passages": 12,
+  "reading_questions": 160,
+  "android_python_tests": 88,
+  "lifecycle_tests": 44,
+  "lifecycle_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619925213",
+  "jvm": {
+    "tests": 39,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 14
+  },
+  "device_executions": 219,
+  "devices": {
+    "android-device-26-baseline/phone": 76,
+    "android-device-26-phone/adaptation": 6,
+    "android-device-37.0-baseline/large-font": 5,
+    "android-device-37.0-baseline/phone": 76,
+    "android-device-37.0-baseline/tablet": 5,
+    "android-device-37.0-boundary/adaptation": 7,
+    "android-device-37.0-compact/adaptation": 6,
+    "android-device-37.0-compact-large-font/adaptation": 6,
+    "android-device-37.0-phone/adaptation": 6,
+    "android-device-37.0-physical-tablet/adaptation": 7,
+    "android-device-37.0-physical-tablet-large-font/adaptation": 7,
+    "android-device-37.0-tablet/adaptation": 6,
+    "android-device-37.0-tablet-large-font/adaptation": 6
+  },
+  "process_interruptions": [
+    {
+      "api": "26",
+      "checkpoint": "reading",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "checkpoint": "transaction",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "checkpoint": "committed",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "checkpoint": "reading",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "checkpoint": "transaction",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "checkpoint": "committed",
+      "passed": true
+    }
+  ],
+  "upgrade_roundtrips": [
+    {
+      "baseline": "p1",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "fae0c5b8b624c15dd3cc3ebda5e94b9ebf8c7457e3bc76cb9f91346eeffc18a9",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "f9e90a4cc0c77edee371a4dede672d0627691aa129d07df780e52a6546f62b05"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "c8d2c80825c3c917a7a41117f9fe0adf1e4a9e36a86b1c99a7690ba94ddbcb70"
+        },
+        "annotation_versions": {
+          "rows": 0,
+          "sha256": "02eef44e0f3ee0d00e9d3c5bad76a728dc145277bf38409bccded62e85b4095c"
+        },
+        "annotations": {
+          "rows": 0,
+          "sha256": "db0f805d31bf08bb9f6b1351a40b4679ef77e6e3d7844e2932a4904e96ad01e0"
+        }
+      }
+    },
+    {
+      "baseline": "p2-04",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "4351ed210566ebc6a0bd6e515a7fd4696a9ab84d9bbed8e9baf2d7f22736e5d9",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "9a3ce6413742e29a1641ded46cc7ff62333f02e8f89de81026033b1922d6563b"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "e1b7bdd8341ec55ea764b91fc6c82e15a6fba46c480d09089c6a3c89bb77193b"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "c15f6673c9fb23e8ef6ea44cc0dba728cde6cb50291b9ffccdd98a7c1c32fe37"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "820871d398d13210ac4a0944675b74e179bba48170cc848970de1352a49f5519"
+        }
+      }
+    },
+    {
+      "baseline": "p2-05",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "f87bdf9f6045dad70d106b3d6a4de17b9edb32710945099a2f74e1b174778b04",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "8dca85dc10c6da57b75b81d2c9bc2d21406dd5309a2ae2b2f0b7ad34e0773cd3"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "a3cf6f5b86d5ca754599e3ee0e087145f90fef121b22f3ee15e73652a20e4647"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "c0b64c84bff5c4116c1a0fc03b00cc7403be18f3f1c56b54423b1e4c16ac3055"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "c51106707122131425bea95df985cede67d3448c10865d2227de60b127cf7915"
+        }
+      }
+    },
+    {
+      "baseline": "p2-beta2",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "6813094f5124b068322e3a0255beefb034a891e7104220bb0f9dd07652b07b5c",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "c9281cf7909bbceb2a9ff3f99269e4761af913a3098c9e31f8661e1e44903d01"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "1b5e5cbb8b650bd502db7bec9c5ab25b264aa67bae749c1c0c854020c65fc7c1"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "1cb925fa5313628079c38514e8bc93c08a1401f4604f65e49097a5d081908a08"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "e2ed4fab9bacca35ea0ed106c04f710ccbfe3835b944abfe339d52d25af228bb"
+        }
+      }
+    },
+    {
+      "baseline": "p3-beta3",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "25f29a78c51796af3f691bc69fb7cd03a4c75291fcfa8b616e78e4c03d0670d3",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "9971bfcaed56b8731a5421cc2954674e71799479c3acb845779214b3c8ac1237"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "69474f1157d3545585ba42747325008bfd7cf11c0805ea12429a5b5e2fd12116"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "9da4d41d5f4bbf4777a93a37982255be006b535dd0737e815f636f4efcf90a61"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "b33265b85874af681ef7fa915c39cdbad68d2f5d9afbaa49e61b01114455f1ee"
+        }
+      }
+    },
+    {
+      "baseline": "p3-beta4",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "355a25be4c8773e22b9f9cdec5a140b5a686fcd138e01a2498635dff94585576",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "77c63f044328d3c811a8c952a4585c44d65b0527be25a04372e487513b37b622"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "63abde485ffe19aac4eb5e7f02bd1641c8b59e87c2d319a1ed2500c303c666c7"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "0a93c74fea1bbdc90dc9c083f02154c8d992942e42707e0360fc194144df309d"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "5faaadcb3be36b3dfce575c46ab44cb97c6475b6dfe49c73b30d8f39c2003835"
+        }
+      }
+    },
+    {
+      "baseline": "p3-beta5",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "38e921d7b0ccb16e1838b86c146089a36b2dacf4fba7a28970472a597ee10e83",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "c7c1ce77c1b98a70ddb3c34ae69a57450f10efe7ff023449484807854f4600fe"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "554f4af698a5dbd56053ebe3a3dd89afdde5326a640aedddece1a78dfbac0427"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "db070905494854afe77991dc939f167f8610f3ddbd8904b0ed4b4ae4d4c86732"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "bcb95f3646425abe683e4bda7394c4ad4227ed0f387c8dec22dad1d7000884a4"
+        }
+      }
+    },
+    {
+      "baseline": "p1",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "2616154835f014d4a0f58463c87b8e782d83bb88155d2ea50b4944165b545add",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "7918873e446177e81eb234ce35b1404bf69ce54dc5c8d5141e26f7b0df831486"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "3d56356ede97e2de01ec11c78cfa91b7e07b92d84e501bd110fdc78146d66b26"
+        },
+        "annotation_versions": {
+          "rows": 0,
+          "sha256": "02eef44e0f3ee0d00e9d3c5bad76a728dc145277bf38409bccded62e85b4095c"
+        },
+        "annotations": {
+          "rows": 0,
+          "sha256": "db0f805d31bf08bb9f6b1351a40b4679ef77e6e3d7844e2932a4904e96ad01e0"
+        }
+      }
+    },
+    {
+      "baseline": "p2-04",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "800b69111905b41eda1155ef4284a8d33b78c6d641bf1cb51c332a5ac25b59f3",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "cc9189eef3b0f06d97c6e663c869e0ed86438475b05abf5e708dc953368756d6"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "c78dc5e3a54d72bc86a61339689d67db38bc5b904acc280f09a3326f86e535d8"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "c2a8e6f7c39b0b9e91a946668dba0532f9851b48c05ef9bd8603fa3c8c598a31"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "f2e3210216fb3de803795f10ec2f1fff0f67d6a27ec5b686148e0e140b1f69d0"
+        }
+      }
+    },
+    {
+      "baseline": "p2-05",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "2f51baa1ac4c089b3bad415e6247f374af3ee9903cae634803376632808986d0",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "62eb5d034acabe6aaaba83ccfc8c1c282bc3e5dca4f4fd2865b6fa33cb14b0d9"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "cdde69b6cc8278ba3963f95d76b6b15a8b3f5e07aef3721b42d9d3340d31bc54"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "d4dee09ecb0158bad337defc76fcb432c98b7d9d1a84060fac70bf903a034085"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "faf7ba82312706143cd6eebc099651bf89ed5886ec0fe51018f00c9cf2ebc187"
+        }
+      }
+    },
+    {
+      "baseline": "p2-beta2",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "93bd35f703dfafe6877a1c7f026067ae3ec3a1df976f1b1a821f1c26e0733fbc",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "621755a64dd334a81727476107fcc317bb9db9c1bd3755d704f502a793117bbd"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "5ed777579bc010a503ec8b4efa6223df66147f13d9d513f808d99744a32bc089"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "adb80e0bebefc287506b7ab0682ea29e378f3443456e2531e356904bec737538"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "6ea5e5d21047ed3cbe49bbf7c2ccb4a119e6ab8342abf325f0ffa446de90deed"
+        }
+      }
+    },
+    {
+      "baseline": "p3-beta3",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "3fa6a56d8fa40b68dda389e8579b1d0579d57cd6661fd84f92fb555f703e6205",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "17ad7249a173146d488d325833375903999096915dc2e778387e202ba0f77968"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "6210f34695866fe483ab1faa18a06f53aa2e8abf69228c9f819192652556bcea"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "03908f7795961b8624f846a6a5b2d1255d6e07a577cda2f71cf25d1607f051f1"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "5f0a196b289915b8b489aea3deca705b45f1de4a3195ae3552c1a3ef81ad8063"
+        }
+      }
+    },
+    {
+      "baseline": "p3-beta4",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "4902813f8364b2496db6dca0a4e65bcb184ce789c47143be9520e1feaf828b8f",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "35fe1af9642028104c70e0069992e2aea015713661063f7ecc20d59ac59e84a9"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "7f4567131428c7bbc4fb0ac98cc696522ecb574bcbf46c40b90220e060d0c40b"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "a4440a871c1bee3ba919559f48cf2a3429b09c157e299772dc32e066fbc348e3"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "21e02b7c5e1a5ab57948075999f1425c3eb8a6eae6c12b525e7a216a7bbd00f8"
+        }
+      }
+    },
+    {
+      "baseline": "p3-beta5",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "e05cd29d57ba4bee064c65df9c95b3ad42de1403e2a70fdc2fa26b7da428e8fc",
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "221cb192cf5cc5f86da448a820733bf377b1b235dc3ebf3046bd2c1d8ffa4415"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "5f7190ff866a6ee0aa12545df5bbaf8418d4f6ab171e67ec0f0b77ea5181aebd"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "d210968b8daafa882e9849d92ab4f2923415c1f99effa2727eaf2cd239c87776"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "d94c65a7c7affd7835ff20be91acf5946bd207b9a9e710e68b02792cf15c232a"
+        }
+      }
+    }
+  ],
+  "forward_file_compatibility": [
+    {
+      "source": "p3-beta3",
+      "target": "p3-stable",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "af3d77cc85e4dfb11750bc4a74b5512d32d8fee3360f0d519087b52f064a6359"
+    },
+    {
+      "source": "p3-beta4",
+      "target": "p3-stable",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "3431629f9b1d6fc0d7d0cfa535ac1736aa7dddb8956dc1f2e13a2e0732211f57"
+    },
+    {
+      "source": "p3-beta5",
+      "target": "p3-stable",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "c6e8a9d801bb5d637b5cc0b5515978cd64a7d0a32cf0f290731ab51fcb0f4bff"
+    },
+    {
+      "source": "p3-beta3",
+      "target": "p3-stable",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "deb7c7e439a46ac544318980e489fedade301d47f6cd48ba5f7d72107ae05f58"
+    },
+    {
+      "source": "p3-beta4",
+      "target": "p3-stable",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "54a89029230c1604edebf97f69e929a16d7dfab307f8df455f5dbc8adf380938"
+    },
+    {
+      "source": "p3-beta5",
+      "target": "p3-stable",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "130e5430af87f5a5ff06b24f8177aa94d062be2ee2b46d4556442e80f4adaeb6"
+    }
+  ],
+  "reverse_file_compatibility": [
+    {
+      "source": "p3-stable",
+      "target": "p3-beta4",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "39e726aba20c4fe53f86f5d977ecb3d34990812b85e3b25536c14ac67b20ad68"
+    },
+    {
+      "source": "p3-stable",
+      "target": "p3-beta5",
+      "api": "26",
+      "passed": true,
+      "backup_sha256": "dd292e2e0b384896dbc7f84a9cd0b1dc44e6513cacbbd31a123a26354ee5f102"
+    },
+    {
+      "source": "p3-stable",
+      "target": "p3-beta4",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "bb0370bedfc430b0ee9cbc667796d442876695a50272ac28e9290e9d8da84906"
+    },
+    {
+      "source": "p3-stable",
+      "target": "p3-beta5",
+      "api": "37",
+      "passed": true,
+      "backup_sha256": "a59b1473d123ab15fc44a5b6ca8e7b24fb8e824d12c397d5afd39091ba471d80"
+    }
+  ],
+  "kit_entries_verified": 14,
+  "original_baselines": {
+    "p3-beta5": {
+      "source_commit": "e0ee89f414da7f997df31be815f1035c7d4277ea",
+      "run_id": 51591224040,
+      "artifact_id": 17768914389,
+      "artifact_sha256": "f2dd98248334d3114dd48ccca2c51eb17bb0710c57368c32ab48d5e0889dbc0b",
+      "apk_sha256": "25eba406599fe3398050a88d55046bf86e1961c4ddbcf7046a824ec3a23d1e6f",
+      "test_apk_sha256": "3d9d9d138873623219722a178d4fce48b02322517a860fa77a11d3832c11a0c7",
+      "version_code": 6,
+      "version_name": "0.2.0-beta.5",
+      "room_version": 2
+    },
+    "p3-beta4": {
+      "source_commit": "1a73ea4e3dcfa30a7e9ecee82c191f644eb5a01b",
+      "run_id": 51561434956,
+      "artifact_id": 17756199757,
+      "artifact_sha256": "8d36680c701a03496c4a01660b4002be3b2f5b3e759ab8f2e853a3eca6969cad",
+      "apk_sha256": "6265478a0666fac1d8dcaa05619c7116703f409b2746cae317aab4e3316eebe6",
+      "test_apk_sha256": "9c388550f81ea7d770bd6b56c5115c705398881c6a35198799e6244728e27f0d",
+      "version_code": 5,
+      "version_name": "0.2.0-beta.4",
+      "room_version": 2
+    },
+    "p3-beta3": {
+      "source_commit": "a92578db8b0e08837a47dfac03530e51031d6139",
+      "run_id": 51350284600,
+      "artifact_id": 17668284435,
+      "artifact_sha256": "a58160c3f02202a7f30a72d1ebab4d34107b394fe41bc9e6d7af75f45635e38b",
+      "apk_sha256": "4e1c5ce851880be60d286171b85f4f9a8b93ce99fca0519ac1d55150fef4e191",
+      "test_apk_sha256": "e86045f4c91d1e5df9abf8d0699e5e205ed6ac90c87ff1bb8350c97af2c76c4d",
+      "version_code": 4,
+      "version_name": "0.2.0-beta.3",
+      "room_version": 2
+    },
+    "p2-beta2": {
+      "source_commit": "c0fcf7b45cb95a2ad00b48671ef9b3ba08274c8a",
+      "run_id": 51087983620,
+      "artifact_id": 17559482848,
+      "artifact_sha256": "910c2b53102f18a7d35afcc7d5b8aeff6cdfcce2f1c46603d9f09b650300b840",
+      "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+      "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+      "version_code": 3,
+      "version_name": "0.2.0-beta.2",
+      "room_version": 2
+    },
+    "p1": {
+      "source_commit": "d823249abd136231cc89224feebe14288b76cb97",
+      "run_id": 50356874513,
+      "artifact_id": 17252873720,
+      "artifact_sha256": "c63bad62b7912b2f34a34196447a45216f8500f8121209284a07bf31425080e8",
+      "apk_sha256": "df444981a30241eaeffd2ae134d31526816fae4e945cd61605c1545dfa6ef4db",
+      "test_apk_sha256": "39265f580f8e918101c1f7e01a5abfb353b51fa0c5b794be6489876ea90a2e13",
+      "version_code": 1,
+      "version_name": "0.1.0-preview",
+      "room_version": 1
+    },
+    "p2-05": {
+      "source_commit": "eeda35c0574ee512f41b8cf54359744b708375a2",
+      "run_id": 50784896286,
+      "artifact_id": 17430703530,
+      "artifact_sha256": "77eb06e5299195195685cce4281d19c57913f75ff31c4375a3398342adf453ad",
+      "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+      "test_apk_sha256": "f6c8c062aab46c06bb5cf0ea47e4d67c4d6c46eb7128509d2d67c42a1ef12972",
+      "version_code": 2,
+      "version_name": "0.2.0-beta.1",
+      "room_version": 2
+    },
+    "p2-04": {
+      "source_commit": "2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
+      "run_id": 50650915448,
+      "artifact_id": 17375931799,
+      "artifact_sha256": "d6c613e1396f27667222358bddbab5c403567f33e284f6ee709c2bfe97f7bef1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "version_code": 1,
+      "version_name": "0.1.0-preview",
+      "room_version": 2
+    }
+  },
+  "artifact_retention_days": 90,
+  "retention_reference": "2026-12-24T15:59:06Z",
+  "artifacts": [
+    {
+      "name": "android-backup-compatibility-37.0-p3-beta5",
+      "id": 17783960265,
+      "digest": "sha256:6b43301c7ad47f33148c6f027ebf091ac2c6d621dc272a59c41324e58d3c5068",
+      "size_in_bytes": 65511341,
+      "created_at": "2026-12-24T16:17:54Z",
+      "expires_at": "2027-03-24T16:13:16Z"
+    },
+    {
+      "name": "android-stable-kit",
+      "id": 17783675980,
+      "digest": "sha256:b1579ace7b8471b58d1b4a8cf7d899c0a1b0771452b6babc1c8d6ff154d92b80",
+      "size_in_bytes": 12506121,
+      "created_at": "2026-12-24T16:18:36Z",
+      "expires_at": "2027-03-24T16:13:16Z"
+    },
+    {
+      "name": "android-device-37.0-compact-large-font",
+      "id": 17783410152,
+      "digest": "sha256:418c27d416e4083ad7d33975d8783e845406c54815341a88bc253f6d829b36d3",
+      "size_in_bytes": 3271145,
+      "created_at": "2026-12-24T16:10:44Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-boundary",
+      "id": 17783360255,
+      "digest": "sha256:99913f0cb2a9c5c7ace87dd4cf44e3841e7708d3900293e55de550572df3b42e",
+      "size_in_bytes": 2104106,
+      "created_at": "2026-12-24T16:06:58Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-backup-compatibility-26-p3-beta4",
+      "id": 17783285659,
+      "digest": "sha256:a91d889f959709dfb4036f63d1aeebabd6e62e7a27a9693e2e035a982e51a229",
+      "size_in_bytes": 65530552,
+      "created_at": "2026-12-24T16:07:44Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-physical-tablet",
+      "id": 17783225030,
+      "digest": "sha256:932693de48421b8869870d7c88b20c9712f9b88f3b3dc883b2ca8b7f4480da70",
+      "size_in_bytes": 3290138,
+      "created_at": "2026-12-24T16:07:27Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p3-beta4",
+      "id": 17783095594,
+      "digest": "sha256:0cebb0a87b0c24f7f66240b1b3ba03f3f2ef3e44ab5101c686afbb8379e8fc8b",
+      "size_in_bytes": 53385476,
+      "created_at": "2026-12-24T16:09:05Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p3-beta4",
+      "id": 17783085393,
+      "digest": "sha256:0bfc0a9026ff7e560aa59e5b3c5724675263f2ead93c99673a51ba6b0da3f29d",
+      "size_in_bytes": 53387776,
+      "created_at": "2026-12-24T16:07:47Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p2-05",
+      "id": 17783075652,
+      "digest": "sha256:6ecf07f6f5fc072b3335a8c403811ee6f9e608ca5bc38ecb2fab563f94fc3667",
+      "size_in_bytes": 52618790,
+      "created_at": "2026-12-24T16:07:21Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p3-beta3",
+      "id": 17783051109,
+      "digest": "sha256:71d3edb3147e3f44a8a5b4f3eebdb7d8981090e96830cc396ebd0ecd449c451f",
+      "size_in_bytes": 53227720,
+      "created_at": "2026-12-24T16:06:26Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p3-beta5",
+      "id": 17783015926,
+      "digest": "sha256:9e18eb45cf1d9d5a2623ec4feea017486dbaf63bf4337590d11d64dacbb785ff",
+      "size_in_bytes": 53397798,
+      "created_at": "2026-12-24T16:08:10Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-26-phone",
+      "id": 17782742391,
+      "digest": "sha256:4238ea9d2b22b523edc39784ad142eddb814e0a600eb958fd2bd98b9e73d6137",
+      "size_in_bytes": 2891600,
+      "created_at": "2026-12-24T16:07:12Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-26-baseline",
+      "id": 17782662317,
+      "digest": "sha256:69f23d21a7544896ce6f70830c9fd018fad78c89b409d804798a80a9b953f445",
+      "size_in_bytes": 4716830,
+      "created_at": "2026-12-24T16:10:38Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-physical-tablet-large-font",
+      "id": 17782573212,
+      "digest": "sha256:dc72fc9c9198069efe58134df78fd18a70713553a58720fe02f398e3c60ff6f9",
+      "size_in_bytes": 3806271,
+      "created_at": "2026-12-24T16:06:50Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-baseline",
+      "id": 17782433302,
+      "digest": "sha256:3258cc86198f641b4460eda3a2e29059fae2199f0d197a618887876816a66145",
+      "size_in_bytes": 9221791,
+      "created_at": "2026-12-24T16:12:44Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p2-beta2",
+      "id": 17782432440,
+      "digest": "sha256:af1638110591f70357bde679d4670bbcdf1fd588af4923360c7eec014a473264",
+      "size_in_bytes": 52680444,
+      "created_at": "2026-12-24T16:07:42Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-backup-compatibility-37.0-p3-beta4",
+      "id": 17782381914,
+      "digest": "sha256:639a0e595ac66fc8b6d0d9533cd484d7e0e86e802acb521f3fb95db37c9d5f0d",
+      "size_in_bytes": 65500520,
+      "created_at": "2026-12-24T16:07:46Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-tablet",
+      "id": 17782324667,
+      "digest": "sha256:eb60b8c6c1298a157b502778f4465f02abc7b5984400f2ef43c5b766d8a0f7f9",
+      "size_in_bytes": 3308722,
+      "created_at": "2026-12-24T16:10:38Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p3-beta3",
+      "id": 17782273695,
+      "digest": "sha256:9c060c1ff0cb50b8aae0a047c33111cc8bcba2dcc630413b5a2246203cb80a56",
+      "size_in_bytes": 53229843,
+      "created_at": "2026-12-24T16:05:37Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-tablet-kit",
+      "id": 17782236935,
+      "digest": "sha256:014bbce1537773a19eb75c6ade93d702183a2760206dd885a2bcdaa46baf60cf",
+      "size_in_bytes": 12485859,
+      "created_at": "2026-12-24T16:02:41Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-backup-compatibility-26-p3-beta5",
+      "id": 17782214323,
+      "digest": "sha256:0117f9415c9c438eec986ba598b713c10e8b9bbec4032f70b2d52f2235492a97",
+      "size_in_bytes": 65546185,
+      "created_at": "2026-12-24T16:07:38Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p2-04",
+      "id": 17782198000,
+      "digest": "sha256:d1f97f78ba2dba80f4f0c2aeb67b079b6f920e2cdc0287c34cd80aadadd0d9b7",
+      "size_in_bytes": 52595200,
+      "created_at": "2026-12-24T16:08:03Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-compact",
+      "id": 17782024998,
+      "digest": "sha256:780ed3ade7f3475a7eee6447cdb6cf619693736b43a049dbf41a30b57903b451",
+      "size_in_bytes": 2821698,
+      "created_at": "2026-12-24T16:06:55Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p3-beta5",
+      "id": 17781983208,
+      "digest": "sha256:ac0c116393c33f59160af15b703276d30db0c8b4b8f760ad2db83027c7fa82b1",
+      "size_in_bytes": 53400369,
+      "created_at": "2026-12-24T16:05:36Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-build",
+      "id": 17781967836,
+      "digest": "sha256:737a0caefe5ee42b9d5d73a1d5c93d7c174b7f31df02dee727125c7cc0d2535c",
+      "size_in_bytes": 13956396,
+      "created_at": "2026-12-24T16:02:42Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-room-schema",
+      "id": 17781959297,
+      "digest": "sha256:d8a27a9a4a1cbdae52b0b79b137f39821204a6e66761b60fca0a1d34f894f419",
+      "size_in_bytes": 2248,
+      "created_at": "2026-12-24T16:02:43Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p2-beta2",
+      "id": 17781944875,
+      "digest": "sha256:09b589c649ce4707cb7dce13aab0b114477f760851a576f77749670bad009db3",
+      "size_in_bytes": 52697575,
+      "created_at": "2026-12-24T16:05:12Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-phone",
+      "id": 17781928502,
+      "digest": "sha256:3a1ee00d7c6a7b0001a3dd117e4403278f7029a751954a4e215615add6b7fe11",
+      "size_in_bytes": 2880748,
+      "created_at": "2026-12-24T16:06:50Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-backup-compatibility-37.0-p3-beta5",
+      "id": 17781908628,
+      "digest": "sha256:b7da2c83a5453640388b0742960710efc9537bcdbea248f70c87dd1ce94b2401",
+      "size_in_bytes": 64925945,
+      "created_at": "2026-12-24T16:07:35Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p1",
+      "id": 17781728408,
+      "digest": "sha256:1ec718be88cc976885d26bb795ba27d4a5e7f3e5cad00e118340b7b47df01881",
+      "size_in_bytes": 51388027,
+      "created_at": "2026-12-24T16:09:38Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p2-04",
+      "id": 17781563181,
+      "digest": "sha256:6765f641dd8233494d77a0a9fe79487d8732428ef22a821866b31465bce075c3",
+      "size_in_bytes": 52609302,
+      "created_at": "2026-12-24T16:04:59Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-37.0-p2-05",
+      "id": 17781473243,
+      "digest": "sha256:519b9a76071b207b7421c362947cb0338df091dc59c5bcaca1de20396660f5e9",
+      "size_in_bytes": 52599587,
+      "created_at": "2026-12-24T16:05:12Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-device-37.0-tablet-large-font",
+      "id": 17781394660,
+      "digest": "sha256:d1040f90892a300188ce6ec33678dcff2da9e9c7a152dfa54f60624024ee4d0f",
+      "size_in_bytes": 4165950,
+      "created_at": "2026-12-24T16:06:17Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    },
+    {
+      "name": "android-upgrade-26-p1",
+      "id": 17781274719,
+      "digest": "sha256:4f5c9f568f78c0483a292f9c7c8ead1fdab5bb9c270e4ef8ddd92a0363be3678",
+      "size_in_bytes": 51408597,
+      "created_at": "2026-12-24T16:05:04Z",
+      "expires_at": "2027-03-24T15:59:07Z"
+    }
+  ],
+  "channel": "stable",
+  "physical": {
+    "passed": true,
+    "report_sha256": "b25e2601fc7179b6563f32ee880c67823efeec619fab52b5c0df4cf20dbaa6fe",
+    "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+    "model": "HONOR ELN-W09",
+    "api": "33",
+    "checks": 16,
+    "tested_source": "2f21e9653c2661da967667d10ac6bc9ca5c4afa9",
+    "tested_ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51603537899"
+  },
+  "scope": "Review submission only; merge and independent main/Source-to-Base acceptance remain separate."
+}

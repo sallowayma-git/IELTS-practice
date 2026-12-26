@@ -1,0 +1,84 @@
+{
+  "recorded_at": "2026-12-26T05:32:02.497146+00:00",
+  "stage": "report_review",
+  "operation": "New independent verification of existing original evidence; no new device execution",
+  "application_source": "ff72667e47714411bc21d10ffdabafc40c093025",
+  "accepted_stable_source": "98b4527526d850d61867a22e5509ae286bc94513",
+  "build": {
+    "source_commit": "ff72667e47714411bc21d10ffdabafc40c093025",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 7,
+    "version_name": "0.2.0",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121355",
+    "run_attempt": "1",
+    "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+    "test_apk_sha256": "59e5e6f883621358b245a1d8799557bf64878ce3d6e1b6859e48b05952724f3a",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "stable": {
+    "run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51619978853",
+    "workflow_attempt": 2,
+    "jobs": 31,
+    "device_junit_executions": 219,
+    "observed_interruptions": 6,
+    "upgrade_paths": 14,
+    "forward_backup_paths": 6,
+    "reverse_backup_paths": 4,
+    "kit_checksum_entries": 14,
+    "artifacts": 34,
+    "evidence": "stable-verification.json"
+  },
+  "main_regression": {
+    "run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739121355",
+    "workflow_attempt": 1,
+    "android_python_tests": 98,
+    "jvm_tests": 39,
+    "device_junit_executions": 219,
+    "observed_interruptions": 6,
+    "artifacts": 14,
+    "evidence": "regression-verification.json"
+  },
+  "recovery_guide": {
+    "run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51739231717",
+    "workflow_attempt": 1,
+    "scenarios": 66,
+    "junit_passes": 60,
+    "observed_interruptions": 6,
+    "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d",
+    "artifacts": 2,
+    "evidence": "guide-verification.json"
+  },
+  "local_validation": {
+    "reading_passages": 12,
+    "scoring_positions": 160,
+    "android_python_tests": 98,
+    "project_lifecycle_tests": 44,
+    "focused_verifier_tests": 6,
+    "all_passed": true
+  },
+  "physical": "physical-recheck.json",
+  "publication": {
+    "evidence": "publication.json",
+    "original_verified_commits": 33
+  },
+  "deliveries": "deliveries.json",
+  "native_links": "native-links.json",
+  "project_audit": "project-audit.json",
+  "accepted_deliveries": 5,
+  "required_deliveries": 6,
+  "final_delivery_acceptance": "Pending separately authorized report merge and fresh exact-main verification",
+  "phase_closure": "Pending independent P3-06 acceptance and close-phase P3"
+}

@@ -30,6 +30,25 @@ def gh(*args):
     return subprocess.check_output(["gh", *args], encoding="utf-8")
 
 
+def positive_int(value):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError("Expected a positive integer") from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError("Expected a positive integer")
+    return number
+
+
+def verify_python_tests(build_log, expected):
+    counts = [int(value) for value in re.findall(r"Ran (\d+) tests", build_log)]
+    if counts != [expected]:
+        raise ValueError(f"Expected exactly {expected} Python tests; observed {counts}")
+    if "Reading pack verified: 12 passages, 160 questions" not in build_log:
+        raise ValueError("Reading content verification is missing")
+    return counts[0]
+
+
 def snapshot(path):
     actual = database_snapshot(path)
     assert actual == read(path / "rows.json"), f"Stored rows differ from SQLite: {path}"
@@ -64,6 +83,8 @@ def main():
     parser.add_argument("--source", required=True, help="Exact full candidate source commit")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--channel", choices=("beta", "stable"), default="stable")
+    parser.add_argument("--expected-python-tests", type=positive_int, default=88,
+                        help="Exact test inventory for the tested source (historical P3-04 default: 88)")
     args = parser.parse_args()
     root = args.artifacts
     run = json.loads(gh("run", "view", str(args.run), "--repo", REPO, "--json", "status,conclusion,headSha,attempt,event,jobs,url,createdAt"))
@@ -123,8 +144,7 @@ def main():
                    for name, levels in (("errors", ("Error", "Fatal")), ("warnings", ("Warning",)))}
     assert lint_counts["errors"] == 0
     build_log = gh("api", f"repos/{REPO}/actions/jobs/{build_job['id']}/logs")
-    python_counts = [int(value) for value in re.findall(r"Ran (\d+) tests", build_log)]
-    assert python_counts == [88] and "Reading pack verified: 12 passages, 160 questions" in build_log
+    python_tests = verify_python_tests(build_log, args.expected_python_tests)
     lifecycle = json.loads(gh("run", "view", str(args.lifecycle_run), "--repo", REPO,
                              "--json", "status,conclusion,headSha,jobs,url"))
     assert (lifecycle["headSha"], lifecycle["status"], lifecycle["conclusion"]) == (args.source, "completed", "success")
@@ -220,7 +240,7 @@ def main():
     result = {"passed": True, "recorded_at": datetime.now(timezone.utc).isoformat(), "build": metadata,
               "build_job": build_job["html_url"], "workflow_attempt": run["attempt"],
               "trusted_run": run["url"], "jobs": [{key: job[key] for key in ("name", "conclusion", "url")} for job in run["jobs"]],
-              "reading_passages": 12, "reading_questions": 160, "android_python_tests": python_counts[0],
+              "reading_passages": 12, "reading_questions": 160, "android_python_tests": python_tests,
               "lifecycle_tests": 44, "lifecycle_run": lifecycle["url"],
               "jvm": totals, "lint": lint_counts, "device_executions": device_tests, "devices": validation["devices"],
               "process_interruptions": interruptions, "upgrade_roundtrips": upgraded,

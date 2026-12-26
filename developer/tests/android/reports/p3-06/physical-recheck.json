@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "rechecked_at": "2026-12-26T05:27:13.120104+00:00",
+  "original_exercise_recorded_at": "2026-12-25T05:03:04.262028+00:00",
+  "operation": "Read-only verification of retained private files; no device interaction or new UI exercise",
+  "source_report": "developer/tests/android/reports/p3-05/physical/verification.json",
+  "source_report_sha256": "ec2db41dedbd8347ad0480dd3494c92eade00f5b2408653ec5bc60ee35cae607",
+  "apk_sha256": "26ab6a00fa412a757309daa152bf59125a77330c7769b4d9ca86810420d7ad29",
+  "guide_sha256": "82001e892bb8e8f3f78a08341a1be36e213d235934da005554d3e56bc152212d",
+  "counts": {
+    "drafts": 4,
+    "attempts": 5,
+    "annotationVersions": 1,
+    "annotations": 2
+  },
+  "exact_comparisons": [
+    "after-export",
+    "after-cancel",
+    "after-restore",
+    "restart"
+  ],
+  "retained_ui_checks": 6,
+  "all_four_table_columns_and_preferences_preserved": true
+}
