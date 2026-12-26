@@ -41,7 +41,160 @@
         {"key": "P3-06", "title": "Accept the stable reading release", "workstream": "Release", "depends_on": ["P3-04", "P3-05"], "acceptance": ["Collect independent acceptance and final integrated-source evidence for every mandatory and additional P3 delivery.", "Verify the stable artifact, backup/restore, migrations, compatible upgrades and tested recovery guide with no unresolved blocker.", "Complete phase review only after phase PRs are closed; record phase evidence and close the milestone through the documented lifecycle."]}
       ]
     },
-    {"key": "P4", "name": "Study Tools & Vocabulary", "workstream": "Learning", "depends_on": ["P3"], "summary": "Connect full reading practice, review and vocabulary into a durable study workflow.", "acceptance": ["Deliver complete reading sets, mistake review, vocabulary/lookup, dictation and learning statistics.", "Persist new learning data and include it in backup/restore coverage.", "Validate the complete study workflow and its accessibility."], "tasks": []},
+    {
+      "key": "P4",
+      "name": "Study Tools & Vocabulary",
+      "workstream": "Learning",
+      "depends_on": [
+        "P3"
+      ],
+      "summary": "Connect full reading practice, review and vocabulary into a durable offline study workflow.",
+      "acceptance": [
+        "Deliver complete three-passage, 40-question reading sets, mistake review, offline vocabulary/lookup, offline dictation and learning statistics.",
+        "Each feature delivery must persist its new learning data, implement necessary migrations and include that data in backup/restore before independent acceptance; P4-06 verifies integrated compatibility.",
+        "Validate the complete study workflow and its accessibility, then deliver a traceable internal installation artifact with upgrade and recovery guidance.",
+        "Record applicable dictionary/pronunciation sources and licenses, APK versions and data-format decisions before implementing the corresponding delivery. Preserve existing immutable history, score snapshots and annotation-version relationships.",
+        "Independently accept every mandatory and additional delivery after the required integration checks. Complete phase acceptance only with recorded evidence, no unresolved blocker and no open phase PR."
+      ],
+      "tasks": [
+        {
+          "key": "P4-01",
+          "title": "Deliver complete reading practice sets",
+          "workstream": "Reading",
+          "depends_on": [
+            "P3"
+          ],
+          "acceptance": [
+            "Record an explicit set inventory with pinned content provenance and complete question, answer, explanation and scoring coverage. Each set contains three passages and 40 scored questions; validate the content conversion and mappings.",
+            "Support a shared practice timer, cross-passage navigation, persistent resume, whole-set submission and immutable whole-set history/review. Deliver a practice workflow without imposing strict exam-mode restrictions or inventing IELTS Band conversion.",
+            "Preserve existing single-passage practice, drafts, immutable history and score snapshots, annotations and content-version relationships across content updates and the new set workflow.",
+            "Persist every new learning record, implement required migrations and cover it in backup export, preview and restore before independent acceptance. Verify recreation, process restart, failed saves and repeated submission.",
+            "Submit implementation and validation evidence for review. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-02",
+          "title": "Add persistent mistake review",
+          "workstream": "Learning",
+          "depends_on": [
+            "P4-01"
+          ],
+          "acceptance": [
+            "Collect incorrect and unanswered questions from submitted reading practice, retaining the original question, response, answer/explanation and source content snapshot.",
+            "Support retry practice and persistent review results without rewriting the original attempt, score snapshot or content-version association.",
+            "Define and verify consistency after process restart, source-history deletion and backup restoration, including empty and repeated-review cases; preserve unrelated drafts, vocabulary and annotations.",
+            "Persist every new learning record, implement required migrations and include it in backup export, preview and restore before independent acceptance; integrated compatibility verification belongs to P4-06.",
+            "Submit implementation and validation evidence for review. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-03",
+          "title": "Add offline vocabulary and dictionary lookup",
+          "workstream": "Learning",
+          "depends_on": [
+            "P3"
+          ],
+          "acceptance": [
+            "Record the local dictionary inventory, provenance, redistribution licenses and supported lookup coverage before implementation. Complete lookup without a network dependency and handle missing resources and unmatched words explicitly.",
+            "Look up words from reading context or search, and save vocabulary with the selected meaning and source context. Support revisiting, editing and deleting saved vocabulary with an explicit duplicate-entry policy.",
+            "Verify offline operation, unmatched/duplicate entries, failed writes, recreation and process restart. Preserve original reading attempts, scores, annotations and their content-version relationships.",
+            "Persist every new learning record, implement required migrations and include it in backup export, preview and restore before independent acceptance; integrated compatibility verification belongs to P4-06.",
+            "Submit implementation and validation evidence for review. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-04",
+          "title": "Add offline vocabulary dictation",
+          "workstream": "Learning",
+          "depends_on": [
+            "P4-03"
+          ],
+          "acceptance": [
+            "Create dictation practice from saved vocabulary using local pronunciation resources or an installed offline-capable system TTS voice. Record resource provenance, licensing and availability requirements before implementation.",
+            "Support replay, answer entry, a documented answer-comparison policy and review of the recorded results. Keep the dictation workflow usable without an online pronunciation service.",
+            "Handle unavailable voices/resources and playback interruptions explicitly without reporting a completed exercise incorrectly. Verify practice-state recovery, recreation and process restart while preserving source vocabulary and unrelated learning records.",
+            "Persist every new learning record, implement required migrations and include it in backup export, preview and restore before independent acceptance; integrated compatibility verification belongs to P4-06.",
+            "Submit implementation and validation evidence for review. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-05",
+          "title": "Add learning statistics",
+          "workstream": "Learning",
+          "depends_on": [
+            "P4-02",
+            "P4-04"
+          ],
+          "acceptance": [
+            "Show learning volume, effective study duration and applicable accuracy for reading, mistake review, vocabulary and dictation. Record the definitions, source records and aggregation boundaries for each metric.",
+            "Avoid double counting repeated submissions, resumed sessions and retries. Verify empty data and deterministic totals before and after history/review deletion, backup restoration and process restart.",
+            "Derive statistics without modifying immutable attempt/score snapshots or annotation-version relationships. Any newly persisted learning or aggregate state must have the required migration and backup export/preview/restore coverage before independent acceptance.",
+            "Submit implementation and validation evidence for review. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-06",
+          "title": "Verify learning-data backup and upgrade compatibility",
+          "workstream": "Data",
+          "depends_on": [
+            "P4-01",
+            "P4-02",
+            "P4-03",
+            "P4-04",
+            "P4-05"
+          ],
+          "acceptance": [
+            "Inventory all existing and new persisted learning data and verify integrated export, preview, restore and migration coverage. Feature-level persistence and backup implementation remain prerequisites owned by P4-01 through P4-05.",
+            "Use the independently accepted original P3 stable APK, with pinned source/artifact identity and no historical rebuild, to verify compatible upgrades on API 26 and API 37. Preserve all existing stored fields, immutable snapshots, annotations, content relationships and local appearance preferences.",
+            "Record the supported database/backup compatibility matrix and rejection boundaries. Verify old-backup import, actual new-data backup round trips, unsupported-version rejection before mutation, failed/cancelled operations, transaction rollback and process interruption/restart.",
+            "Retain reproducible machine-readable and raw evidence tied to the exact candidate APK and original baselines, resolve blocking data-loss regressions and preserve the existing package and authorized signing identity.",
+            "Submit verification and any required fixes for review. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-07",
+          "title": "Validate study workflows and accessibility",
+          "workstream": "Learning",
+          "depends_on": [
+            "P4-06"
+          ],
+          "acceptance": [
+            "Exercise the integrated journey from complete reading practice through mistake review, vocabulary capture, offline dictation and learning statistics, including interruption, resume and restored learning data.",
+            "Validate phone and tablet layouts, both orientations, keyboard interaction, dark appearance, 200% fonts and TalkBack navigation and announcements throughout the new workflows.",
+            "Record reproducible automated checks and separate emulator and physical-device evidence tied to the tested source and APK. Preserve real user data during authorized physical checks and publish only sanitized evidence.",
+            "Resolve blocking usability, accessibility and data-consistency regressions. PR merge requires separate authorization; independently accept the integrated delivery only after required main and Source-to-Base verification and acceptance evidence in the issue body."
+          ]
+        },
+        {
+          "key": "P4-08",
+          "title": "Deliver the study-tools release",
+          "workstream": "Release",
+          "depends_on": [
+            "P4-07"
+          ],
+          "acceptance": [
+            "Record the internal delivery version before implementation and produce an installation kit with source/build provenance, integrity metadata, release notes, compatible-upgrade instructions and an exercised recovery guide.",
+            "Preserve the existing internal distribution channel, org.ielts.evo.android.debug package and authorized preview signing identity. Store publishing and release-signing changes are outside this delivery.",
+            "Package the exact tested APK without rebuilding it, with complete relevant automated and physical evidence bound to that binary. Independently download and verify the distributed kit, checksums, signature and provenance.",
+            "Submit the release kit and evidence for review. PR merge requires separate authorization; independently accept the integrated delivery after required main and Source-to-Base verification. P4-09 owns final phase acceptance."
+          ]
+        },
+        {
+          "key": "P4-09",
+          "title": "Accept study tools and vocabulary",
+          "workstream": "Release",
+          "depends_on": [
+            "P4-08"
+          ],
+          "acceptance": [
+            "Collect independent acceptance evidence for every mandatory and additional P4 delivery, covering complete reading sets, mistake review, offline vocabulary/lookup and dictation, statistics, data compatibility, accessibility and the distributed installation kit.",
+            "Verify the final integrated source, required content/Python/lifecycle/JVM/Lint/build/device checks, applicable original-APK upgrade and backup paths, and Source-to-Base original-commit publication. PR merge alone does not accept a delivery.",
+            "Resolve every blocking issue and confirm that all phase PRs are closed. Record any separately approved scope transfer in the roadmap and native relationships before deferral; cancelled required work does not earn delivery credit.",
+            "Submit the phase acceptance evidence for review. After separately authorized report integration and final verification, independently accept this delivery, record phase evidence and close the phase/milestone through the documented close-phase lifecycle."
+          ]
+        }
+      ]
+    },
     {"key": "P5", "name": "Listening Practice", "workstream": "Listening", "depends_on": ["P4"], "summary": "Add offline listening practice and review.", "acceptance": ["Deliver audio content management, playback, answering, scoring and history review.", "Verify interruption recovery, audio focus and offline operation.", "Include listening data in migration and backup checks."], "tasks": []},
     {"key": "P6", "name": "Writing & Optional AI", "workstream": "Writing / AI", "depends_on": ["P5"], "summary": "Add writing practice and explicitly configured optional AI feedback.", "acceptance": ["Persist writing prompts, drafts and history with an offline base workflow.", "Define provider, credentials, consent and cost behavior at kickoff before implementing optional AI assessment.", "Verify retries, failure handling and retained assessment results without making core practice depend on connectivity."], "tasks": []},
     {"key": "P7", "name": "Desktop Interoperability & Sync", "workstream": "Data", "depends_on": ["P6"], "summary": "Exchange learning data through versioned interfaces while retaining each platform's database boundary.", "acceptance": ["Specify and test versioned exchange formats and stable identity mappings.", "Verify desktop interoperability, conflict handling and recovery with pinned fixtures.", "Keep application-data synchronization distinct from the existing Source-to-Base Git publishing workflow."], "tasks": []},
