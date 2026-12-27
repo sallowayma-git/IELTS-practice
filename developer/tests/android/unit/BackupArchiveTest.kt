@@ -10,7 +10,7 @@ import org.junit.Test
 
 class BackupArchiveTest {
     private fun resource(name: String) = javaClass.classLoader!!.getResourceAsStream(name)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-    private fun fixture() = EvoJson.decodeFromString<BackupSnapshotV1>(resource("backup-v1-learning-data.json"))
+    private fun fixture() = EvoJson.decodeFromString<BackupSnapshot>(resource("backup-v1-learning-data.json"))
     private fun rejects(block: () -> Unit) { try { block(); fail("Expected rejection") } catch (_: IllegalArgumentException) {} }
 
     @Test fun goldenArchivePreservesRawSnapshotsAndIndependentManifest() {
@@ -18,11 +18,13 @@ class BackupArchiveTest {
         try {
             val snapshot = fixture()
             val manifest = BackupArchive.write(file, snapshot, "2026-12-23T00:02:00Z", "org.ielts.evo.android.debug", "0.2.0-beta.3", 4)
-            assertEquals(EvoJson.decodeFromString<BackupManifestV1>(resource("backup-v1-manifest.json")), manifest)
+            val expectedPayload = resource("backup-v1-learning-data.json").trimEnd().removeSuffix("}") + ",\"setDrafts\":[],\"setAttempts\":[]}"
+            assertEquals(EvoJson.decodeFromString<BackupManifest>(resource("backup-v1-manifest.json")).copy(
+                formatVersion = 2, databaseVersion = 3, payloadSha256 = BackupArchive.sha256(expectedPayload.toByteArray())), manifest)
             ZipFile(file).use { zip ->
                 assertEquals(2, zip.size())
                 val text = zip.getInputStream(zip.getEntry("learning-data.json")).use { it.readBytes().toString(Charsets.UTF_8) }
-                assertEquals(resource("backup-v1-learning-data.json"), text)
+                assertEquals(expectedPayload, text)
                 assertFalse(text.contains("displayPreferences"))
             }
             assertEquals(manifest, BackupArchive.verify(file))
@@ -32,7 +34,7 @@ class BackupArchiveTest {
     @Test fun emptyDatabaseProducesCompleteEmptyArchive() {
         val file = File.createTempFile("backup-empty", ".zip")
         try {
-            val manifest = BackupArchive.write(file, BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList()),
+            val manifest = BackupArchive.write(file, BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()),
                 "2026-12-23T00:02:00Z", "app", "test", 4)
             assertEquals(BackupCounts(0, 0, 0, 0), manifest.counts)
         } finally { file.delete() }

@@ -16,8 +16,8 @@ from run_device_checks import instrumentation_passed
 
 COMPONENT = PACKAGE + "/org.ielts.evo.android.MainActivity"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
-TABLE_KEYS = {"drafts": "assetId", "attempts": "id", "annotation_versions": "id", "annotations": "id"}
-ROOM_IDENTITIES = {1: "beae3698320df9dd1e1c4fbbd0b65217", 2: "fa6cd4a16a29f7974c7ab37b5dbc7b8b"}
+TABLE_KEYS = {"drafts": "assetId", "attempts": "id", "annotation_versions": "id", "annotations": "id", "set_drafts": "setId", "set_attempts": "id"}
+ROOM_IDENTITIES = {1: "beae3698320df9dd1e1c4fbbd0b65217", 2: "fa6cd4a16a29f7974c7ab37b5dbc7b8b", 3: "7b3d393a56707134e7be8c27e09e61a9"}
 DATA_FILES = ("databases/evo-reading.db", "databases/evo-reading.db-wal", "databases/evo-reading.db-shm",
               "files/datastore/display.preferences_pb")
 
@@ -84,7 +84,7 @@ def database_snapshot(directory):
                 raise ValueError("Unexpected Room version or schema identity")
             tables = {}
             names = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            required = list(TABLE_KEYS) if version == 2 else ["drafts", "attempts"]
+            required = list(TABLE_KEYS)[:{1: 2, 2: 4, 3: 6}[version]]
             if not set(required).issubset(names):
                 raise ValueError("Database snapshot is missing required tables")
             for table in required:
@@ -104,15 +104,18 @@ def snapshot_summary(snapshot):
                        for table, value in snapshot["tables"].items()}}
 
 
-def compare_snapshots(before, after):
-    if after["room_version"] != 2 or after["room_identity_hash"] != ROOM_IDENTITIES[2]:
-        raise ValueError("Target did not open the expected Room schema 2")
+def compare_snapshots(before, after, target_version=2):
+    if target_version not in ROOM_IDENTITIES or after["room_version"] != target_version or after["room_identity_hash"] != ROOM_IDENTITIES[target_version]:
+        raise ValueError(f"Target did not open the expected Room schema {target_version}")
     changed = [table for table, value in before["tables"].items() if after["tables"].get(table) != value]
     if changed:
         raise ValueError("Upgrade changed existing rows or columns: " + ", ".join(changed))
     if before["room_version"] == 1:
         if any(after["tables"].get(table, {}).get("rows") != [] for table in ("annotations", "annotation_versions")):
             raise ValueError("Room 1-to-2 migration must create empty annotation tables")
+    if target_version == 3 and before["room_version"] < 3:
+        if any(after["tables"].get(table, {}).get("rows") != [] for table in ("set_drafts", "set_attempts")):
+            raise ValueError("Room migration must create empty set tables")
     if before["preferences_sha256"] != after["preferences_sha256"]:
         raise ValueError("Upgrade changed display preferences")
     return {"passed": True, "before": snapshot_summary(before), "after": snapshot_summary(after)}

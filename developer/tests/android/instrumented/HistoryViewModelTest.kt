@@ -55,7 +55,7 @@ class HistoryViewModelTest {
 
     @Test fun confirmationFreezesIdsAndCancellationKeepsSelection() = exercise { repo, model ->
         model.manageHistory(); model.toggleAllHistory()
-        assertEquals(setOf("1", "2", "3"), model.state.value.historyManagement.selectedIds)
+        assertEquals(setOf("passage:1", "passage:2", "passage:3"), model.state.value.historyManagement.selectedIds)
         model.toggleAllHistory()
         assertTrue(model.state.value.historyManagement.selectedIds.isEmpty())
         model.toggleHistorySelection("1"); model.toggleHistorySelection("2")
@@ -65,7 +65,7 @@ class HistoryViewModelTest {
         assertEquals(listOf("1", "2"), model.state.value.historyManagement.pending.map { it.id })
         model.back()
         assertTrue(model.state.value.historyManagement.pending.isEmpty())
-        assertEquals(setOf("1", "2"), model.state.value.historyManagement.selectedIds)
+        assertEquals(setOf("passage:1", "passage:2"), model.state.value.historyManagement.selectedIds)
         assertEquals(0, repo.calls)
         assertEquals(4, model.state.value.history.size)
         model.back()
@@ -111,9 +111,9 @@ class HistoryViewModelTest {
     @Test fun selectAllDoesNotGrowAndLeavingClearsTransientState() = exercise { repo, model ->
         model.manageHistory(); model.toggleAllHistory()
         repo.history.value += repo.row("4"); runCurrent()
-        assertEquals(setOf("1", "2", "3"), model.state.value.historyManagement.selectedIds)
+        assertEquals(setOf("passage:1", "passage:2", "passage:3"), model.state.value.historyManagement.selectedIds)
         repo.history.value = repo.history.value.filterNot { it.id == "2" }; runCurrent()
-        assertEquals(setOf("1", "3"), model.state.value.historyManagement.selectedIds)
+        assertEquals(setOf("passage:1", "passage:3"), model.state.value.historyManagement.selectedIds)
         model.navigate(Screen.SETTINGS); runCurrent()
         assertEquals(HistoryManagementState(), model.state.value.historyManagement)
         model.navigate(Screen.HISTORY); runCurrent()

@@ -18,6 +18,7 @@ import android.net.Uri
 class EvoApplication : Application() {
     val database by lazy { EvoDatabase.open(this) }
     val repository by lazy { RoomReadingRepository.create(this, database) }
+    val sets by lazy { org.ielts.evo.android.data.RoomReadingSetRepository.create(this, database, repository) }
     val annotations by lazy { RoomAnnotationRepository(database) }
     val preferences by lazy { DisplayPreferences(this) }
     val backups by lazy { RoomBackupRepository(database) }

@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as EvoApplication
-        model = ViewModelProvider(this, EvoViewModel.Factory(app.repository, app.preferences))[EvoViewModel::class.java]
+        model = ViewModelProvider(this, EvoViewModel.Factory(app.repository, app.preferences, app.sets))[EvoViewModel::class.java]
         val annotations = ViewModelProvider(this, AnnotationViewModel.Factory(app.annotations))[AnnotationViewModel::class.java]
         val backups = ViewModelProvider(this, BackupViewModel.Factory(app.backups, app.backupExporter, app.database.operations))[BackupViewModel::class.java]
         val restores = ViewModelProvider(this, RestoreViewModel.Factory(app.restoreRepository, app.backupImporter,

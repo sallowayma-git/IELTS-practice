@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import org.ielts.evo.android.domain.*
 
 data class PreparedBackup(val id: String, val displayName: String, val file: File,
-    val manifest: BackupManifestV1, val sha256: String, val bytes: Long)
+    val manifest: BackupManifest, val sha256: String, val bytes: Long)
 
 interface BackupDestination {
     fun openOutput(destination: String): OutputStream
@@ -36,7 +36,7 @@ class DocumentBackupDestination(private val resolver: ContentResolver) : BackupD
 
 interface BackupExporter {
     suspend fun initialize() {}
-    suspend fun prepare(snapshot: BackupSnapshotV1): PreparedBackup
+    suspend fun prepare(snapshot: BackupSnapshot): PreparedBackup
     suspend fun save(backup: PreparedBackup, destination: String)
     suspend fun discard(backup: PreparedBackup)
 }
@@ -64,7 +64,7 @@ class FileBackupExporter(
         }
     }
 
-    override suspend fun prepare(snapshot: BackupSnapshotV1): PreparedBackup {
+    override suspend fun prepare(snapshot: BackupSnapshot): PreparedBackup {
         var temporary: File? = null
         try { return withContext(Dispatchers.IO) {
             initialize()

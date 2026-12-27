@@ -28,14 +28,29 @@ data class BackupAnnotation(val id: String, val versionId: String, val blockInde
     val createdAt: String, val updatedAt: String, val revision: Long)
 
 @Serializable
-data class BackupCounts(val drafts: Int, val attempts: Int, val annotationVersions: Int, val annotations: Int)
+data class BackupCounts(val drafts: Int, val attempts: Int, val annotationVersions: Int, val annotations: Int,
+    val setDrafts: Int = 0, val setAttempts: Int = 0)
 
 @Serializable
-data class BackupSnapshotV1(
+data class BackupSetDraft(val setId: String, val draftId: String, val revision: Long,
+    val updatedAt: String, val draftJson: String, val snapshotJson: String)
+
+@Serializable
+data class BackupSetAttempt(val id: String, val setId: String, val title: String, val submittedAt: String,
+    val correct: Double, val total: Double, val durationMs: Long, val attemptJson: String)
+
+/** Frozen serialization for classifying pre-upgrade restore journals. */
+@Serializable
+data class LegacyBackupSnapshot(val drafts: List<BackupDraft>, val attempts: List<BackupAttempt>,
+    val annotationVersions: List<BackupAnnotationVersion>, val annotations: List<BackupAnnotation>)
+
+@Serializable
+data class BackupSnapshot(
     val drafts: List<BackupDraft>, val attempts: List<BackupAttempt>,
     val annotationVersions: List<BackupAnnotationVersion>, val annotations: List<BackupAnnotation>,
+    val setDrafts: List<BackupSetDraft> = emptyList(), val setAttempts: List<BackupSetAttempt> = emptyList(),
 ) {
-    fun counts() = BackupCounts(drafts.size, attempts.size, annotationVersions.size, annotations.size)
+    fun counts() = BackupCounts(drafts.size, attempts.size, annotationVersions.size, annotations.size, setDrafts.size, setAttempts.size)
 
     /** Validate frozen data, never regrade or rewrite an original JSON snapshot. */
     fun validate() {
@@ -82,28 +97,43 @@ data class BackupSnapshotV1(
             Instant.parse(row.createdAt); Instant.parse(row.updatedAt); require(row.revision >= 0)
             AnnotationContent.validate(requireNotNull(versions[row.versionId]), AnnotationAnchor(row.blockIndex, row.start, row.end, row.quote))
         }
+        unique(setDrafts.map { it.setId }); unique(setDrafts.map { it.draftId }); unique(setAttempts.map { it.id })
+        require(setDrafts.none { row -> setAttempts.any { it.id == row.draftId } })
+        setDrafts.forEach { row ->
+            val content = EvoJson.decodeFromString<ReadingSetSnapshot>(row.snapshotJson)
+            val value = EvoJson.decodeFromString<SetDraft>(row.draftJson)
+            value.validate(content); Instant.parse(row.updatedAt)
+            require(row.setId == value.setId && row.draftId == value.id && row.revision == value.revision)
+        }
+        setAttempts.forEach { row ->
+            val value = EvoJson.decodeFromString<SetAttempt>(row.attemptJson)
+            value.validate()
+            require(row.id == value.id && row.setId == value.draft.setId && row.title == value.snapshot.definition.title)
+            require(row.submittedAt == value.submittedAt && row.durationMs == value.draft.durationMs)
+            require(row.correct == value.correct && row.total == value.total)
+        }
     }
 }
 
 @Serializable
-data class BackupManifestV1(
-    val format: String = "evo-learning-backup", val formatVersion: Int = 1,
+data class BackupManifest(
+    val format: String = "evo-learning-backup", val formatVersion: Int = 2,
     val exportedAt: String, val applicationId: String, val versionName: String,
-    val versionCode: Int, val databaseVersion: Int = 2,
+    val versionCode: Int, val databaseVersion: Int = 3,
     val counts: BackupCounts, val payloadSha256: String,
 )
 
-/** The v1 container is independent of SQLite files and excludes device settings. */
+/** The container includes every learning table and excludes device settings. */
 object BackupArchive {
     fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes)
         .joinToString("") { "%02x".format(it.toInt() and 255) }
 
-    fun write(file: File, snapshot: BackupSnapshotV1, exportedAt: String,
-        applicationId: String, versionName: String, versionCode: Int): BackupManifestV1 {
+    fun write(file: File, snapshot: BackupSnapshot, exportedAt: String,
+        applicationId: String, versionName: String, versionCode: Int): BackupManifest {
         snapshot.validate()
         Instant.parse(exportedAt)
         val payload = EvoJson.encodeToString(snapshot).toByteArray(Charsets.UTF_8)
-        val manifest = BackupManifestV1(exportedAt = exportedAt, applicationId = applicationId,
+        val manifest = BackupManifest(exportedAt = exportedAt, applicationId = applicationId,
             versionName = versionName, versionCode = versionCode, counts = snapshot.counts(), payloadSha256 = sha256(payload))
         ZipOutputStream(file.outputStream()).use { zip ->
             for ((name, bytes) in listOf("manifest.json" to EvoJson.encodeToString(manifest).toByteArray(Charsets.UTF_8), "learning-data.json" to payload)) {
@@ -116,15 +146,15 @@ object BackupArchive {
     }
 
     /** Checks our generated archive; this is not an external-backup restore API. */
-    fun verify(file: File): BackupManifestV1 = ZipFile(file).use { zip ->
+    fun verify(file: File): BackupManifest = ZipFile(file).use { zip ->
         val names = zip.entries().asSequence().map { it.name }.toList()
         require(names.size == 2 && names.toSet() == setOf("manifest.json", "learning-data.json"))
-        val manifest = zip.getInputStream(zip.getEntry("manifest.json")).use { EvoJson.decodeFromString<BackupManifestV1>(it.readBytes().toString(Charsets.UTF_8)) }
-        require(manifest.format == "evo-learning-backup" && manifest.formatVersion == 1 && manifest.databaseVersion == 2)
+        val manifest = zip.getInputStream(zip.getEntry("manifest.json")).use { EvoJson.decodeFromString<BackupManifest>(it.readBytes().toString(Charsets.UTF_8)) }
+        require(manifest.format == "evo-learning-backup" && manifest.formatVersion == 2 && manifest.databaseVersion == 3)
         Instant.parse(manifest.exportedAt)
         val bytes = zip.getInputStream(zip.getEntry("learning-data.json")).use { it.readBytes() }
         require(sha256(bytes) == manifest.payloadSha256)
-        val snapshot = EvoJson.decodeFromString<BackupSnapshotV1>(bytes.toString(Charsets.UTF_8))
+        val snapshot = EvoJson.decodeFromString<BackupSnapshot>(bytes.toString(Charsets.UTF_8))
         snapshot.validate(); require(snapshot.counts() == manifest.counts)
         manifest
     }

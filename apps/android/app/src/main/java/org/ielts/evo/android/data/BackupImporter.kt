@@ -16,9 +16,9 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.*
 import org.ielts.evo.android.domain.*
 
-data class PreparedRestore(val id: String, val file: File, val manifest: BackupManifestV1,
-    val archiveSha256: String, val snapshot: BackupSnapshotV1)
-data class RestorePreview(val manifest: BackupManifestV1, val local: LocalRestoreState)
+data class PreparedRestore(val id: String, val file: File, val manifest: BackupManifest,
+    val archiveSha256: String, val snapshot: BackupSnapshot)
+data class RestorePreview(val manifest: BackupManifest, val local: LocalRestoreState)
 
 fun interface BackupSource { fun open(source: String): InputStream }
 interface BackupImporter {
@@ -103,7 +103,7 @@ internal fun fileDigest(file: File): String = file.inputStream().use { input ->
 }
 
 @OptIn(ExperimentalSerializationApi::class)
-private suspend fun parse(file: File, applicationId: String): Pair<BackupManifestV1, BackupSnapshotV1> = ZipFile(file).use { zip ->
+private suspend fun parse(file: File, applicationId: String): Pair<BackupManifest, BackupSnapshot> = ZipFile(file).use { zip ->
     require(zip.size() == 2)
     val names = zip.entries().asSequence().map { it.name }.toList()
     require(names.toSet() == setOf("manifest.json", "learning-data.json"))
@@ -111,15 +111,21 @@ private suspend fun parse(file: File, applicationId: String): Pair<BackupManifes
     val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
     val envelope = EvoJson.parseToJsonElement(decoder.decode(java.nio.ByteBuffer.wrap(manifestBytes)).toString()).jsonObject
     require(envelope.keys == setOf("format", "formatVersion", "exportedAt", "applicationId", "versionName", "versionCode", "databaseVersion", "counts", "payloadSha256"))
+    val version = envelope["formatVersion"]?.jsonPrimitive?.intOrNull
+    val databaseVersion = envelope["databaseVersion"]?.jsonPrimitive?.intOrNull
     if (envelope["format"]?.jsonPrimitive?.content != "evo-learning-backup" ||
-        envelope["formatVersion"]?.jsonPrimitive?.intOrNull != 1 || envelope["databaseVersion"]?.jsonPrimitive?.intOrNull != 2)
-        throw BackupImportException("此备份格式或数据库版本不受支持，当前支持格式 1、数据库 2。")
-    val manifest = EvoJson.decodeFromJsonElement<BackupManifestV1>(envelope)
+        (version to databaseVersion) !in setOf(1 to 2, 2 to 3))
+        throw BackupImportException("此备份格式或数据库版本不受支持，支持格式 1／数据库 2，以及格式 2／数据库 3。")
+    val categories = setOf("drafts", "attempts", "annotationVersions", "annotations") +
+        if (version == 2) setOf("setDrafts", "setAttempts") else emptySet()
+    require(envelope.getValue("counts").jsonObject.keys == categories)
+    val manifest = EvoJson.decodeFromJsonElement<BackupManifest>(envelope)
     if (manifest.applicationId != applicationId) throw BackupImportException("此备份来自其他应用包，不能恢复到当前应用。")
     require(manifest.versionName.isNotBlank() && manifest.versionCode > 0)
     Instant.parse(manifest.exportedAt)
     require(manifest.payloadSha256.matches(Regex("[0-9a-f]{64}")))
-    require(listOf(manifest.counts.drafts, manifest.counts.attempts, manifest.counts.annotations, manifest.counts.annotationVersions).all { it >= 0 })
+    require(listOf(manifest.counts.drafts, manifest.counts.attempts, manifest.counts.annotations, manifest.counts.annotationVersions,
+        manifest.counts.setDrafts, manifest.counts.setAttempts).all { it >= 0 })
     val digest = MessageDigest.getInstance("SHA-256")
     // Verify every uncompressed byte before deserializing, including trailing bytes.
     verifiedEntry(zip, "learning-data.json", FileBackupImporter.MAX_PAYLOAD_BYTES).use { raw ->
@@ -130,9 +136,11 @@ private suspend fun parse(file: File, applicationId: String): Pair<BackupManifes
         }
     }
     require(digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == manifest.payloadSha256)
-    val snapshot = zip.getInputStream(zip.getEntry("learning-data.json")).use {
-        EvoJson.decodeFromStream<BackupSnapshotV1>(limited(it, FileBackupImporter.MAX_PAYLOAD_BYTES))
+    val payload = zip.getInputStream(zip.getEntry("learning-data.json")).use {
+        EvoJson.parseToJsonElement(limited(it, FileBackupImporter.MAX_PAYLOAD_BYTES).readBytes().toString(Charsets.UTF_8)).jsonObject
     }
+    require(payload.keys == categories)
+    val snapshot = EvoJson.decodeFromJsonElement<BackupSnapshot>(payload)
     snapshot.validate()
     require(snapshot.counts() == manifest.counts)
     manifest to snapshot.canonical()

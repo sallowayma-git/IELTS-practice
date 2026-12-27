@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      verify_sets:
+        description: Verify the complete P4 reading-set candidate and original APK compatibility
+        type: boolean
+        default: false
       verify_beta:
         description: Verify the complete current candidate before physical stable acceptance
         type: boolean
@@ -188,7 +192,7 @@ jobs:
             emulator.log
 
   upgrade:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -196,7 +200,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5]
+        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5, p3-stable]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -253,7 +257,7 @@ jobs:
             emulator.log
 
   backup-compatibility:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -261,7 +265,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        receiver: [p3-beta4, p3-beta5]
+        receiver: [p3-beta4, p3-beta5, p3-stable]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -285,7 +289,7 @@ jobs:
         run: |
           sdkmanager 'build-tools;37.0.0' platform-tools
           python developer/tests/android/download_upgrade_baseline.py --baseline "$RECEIVER" --output baseline
-      - name: Export candidate and restore in a fresh original application
+      - name: Export candidate and verify rejection in a fresh original application
         env:
           API: ${{ matrix.api }}
           RECEIVER: ${{ matrix.receiver }}
@@ -321,8 +325,92 @@ jobs:
             baseline/original-artifact.zip
             *-emulator.log
 
+  set-evidence:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_sets
+    needs: [build, device, upgrade, backup-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - run: sdkmanager 'build-tools;37.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-upgrade-*
+          path: upgrade-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-device-*
+          path: device-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-backup-compatibility-*
+          path: compatibility-artifacts
+      - name: Independently verify the reading-set candidate
+        run: python developer/tests/android/verify_reading_sets.py --build-root build-artifacts --device-reports device-artifacts --upgrade-reports upgrade-artifacts --compatibility-reports compatibility-artifacts --output reading-set-evidence/verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-reading-set-evidence
+          retention-days: 90
+          path: reading-set-evidence/
+
+  set-evidence:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_sets
+    needs: [build, device, upgrade, backup-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - run: sdkmanager 'build-tools;37.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-upgrade-*
+          path: upgrade-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-device-*
+          path: device-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-backup-compatibility-*
+          path: compatibility-artifacts
+      - name: Independently verify the reading-set candidate
+        run: python developer/tests/android/verify_reading_sets.py --build-root build-artifacts --device-reports device-artifacts --upgrade-reports upgrade-artifacts --compatibility-reports compatibility-artifacts --output reading-set-evidence/verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-reading-set-evidence
+          retention-days: 90
+          path: reading-set-evidence/
+
   package:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && !inputs.verify_sets && (inputs.verify_beta || inputs.verify_stable)
     needs: [build, device, upgrade, backup-compatibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -22,7 +22,7 @@ class RestoreProcessTest {
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val stage get() = requireNotNull(InstrumentationRegistry.getArguments().getString("restoreStage"))
     private val signal get() = File(app.filesDir, "restore-test-ready")
-    private fun old() = backupFixture().let { fixture -> fixture.copy(
+    private fun old() = sixTableFixture().let { fixture -> fixture.copy(
         drafts = fixture.drafts.map { it.copy(draftJson = it.draftJson + "\n") },
         attempts = emptyList(),
         annotationVersions = fixture.annotationVersions.map { it.copy(createdAt = "2026-12-24T00:00:00Z") },
@@ -41,10 +41,10 @@ class RestoreProcessTest {
     }
     @Test fun interruptAtStage(): Unit = runBlocking {
         val before = old().fingerprint()
-        val target = backupFixture()
+        val target = sixTableFixture()
         assertEquals(old(), app.backups.capture())
         if (stage == "reading") {
-            app.restoreJournal.begin(RestoreOperationRecord("reading-test", before))
+            app.restoreJournal.begin(RestoreOperationRecord("reading-test", before, fingerprintVersion = 2))
             val bytes = restoreTestArchive(target)
             val importer = FileBackupImporter(File(app.cacheDir, "learning-restore-staging"), BackupSource {
                 object : ByteArrayInputStream(bytes) {
@@ -59,11 +59,11 @@ class RestoreProcessTest {
             }, BuildConfig.APPLICATION_ID)
             importer.prepare("test-source")
         } else {
-            app.restoreJournal.begin(RestoreOperationRecord("process-test", before, target.fingerprint()))
+            app.restoreJournal.begin(RestoreOperationRecord("process-test", before, target.fingerprint(), fingerprintVersion = 2))
             if (stage == "transaction") {
                 app.database.withTransaction {
                     app.restoreRepository.replace(target, before)
-                    // This is the real four-table replacement, nested inside an
+                    // This is the real six-table replacement, nested inside an
                     // uncommitted Room transaction. Killing the process must undo it.
                     ready()
                     delay(120_000)
@@ -78,7 +78,7 @@ class RestoreProcessTest {
         fail("The runner must kill this process at the observed checkpoint")
     }
     @Test fun verifyRestart() = runBlocking {
-        val expected = if (stage == "committed") backupFixture() else old()
+        val expected = if (stage == "committed") sixTableFixture() else old()
         assertEquals(stage, signal.readText())
         assertEquals(expected, app.backups.capture())
         assertEquals("dark", app.preferences.theme.first())

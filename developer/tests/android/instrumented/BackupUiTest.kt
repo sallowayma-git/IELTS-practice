@@ -57,7 +57,7 @@ class BackupUiTest {
     }
     @Before fun prepare() {
         app.database.clearAllTables()
-        runBlocking { seedBackupFixture(app.database); app.preferences.setTheme("system") }
+        runBlocking { seedBackupFixture(app.database, sixTableFixture()); app.preferences.setTheme("system") }
         app.contentResolver.call(provider, "reset", null, null)
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
     }
@@ -88,7 +88,7 @@ class BackupUiTest {
         clickSystem(roots, "Missing test document provider")
         clickSystem(By.text(Pattern.compile("save", Pattern.CASE_INSENSITIVE)), "Missing system Save action")
     }
-    private fun exported(): BackupSnapshotV1 {
+    private fun exported(): BackupSnapshot {
         val uri = Uri.parse(requireNotNull(app.contentResolver.call(provider, "result", null, null)!!.getString("uri")))
         ZipInputStream(app.contentResolver.openInputStream(uri)!!).use { zip ->
             while (true) {
@@ -166,6 +166,6 @@ class BackupUiTest {
                 screenshot(if (landscape) "controls-landscape" else "controls-portrait")
             }
         } finally { device.setOrientationNatural(); device.unfreezeRotation() }
-        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
+        assertEquals(sixTableFixture(), runBlocking { app.backups.capture() })
     }
 }

@@ -48,6 +48,29 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
                 }
             }
             item {
+                TabRow(selectedTabIndex = if (state.librarySets) 1 else 0) {
+                    Tab(selected = !state.librarySets, onClick = { model.librarySets(false) }, text = { Text("单篇") }, modifier = Modifier.testTag("library-singles"))
+                    Tab(selected = state.librarySets, onClick = { focus.clearFocus(); keyboard?.hide(); model.librarySets(true) }, text = { Text("套题") }, modifier = Modifier.testTag("library-sets"))
+                }
+            }
+            if (state.librarySets) {
+                items(state.sets, key = { it.definition.id }) { set ->
+                    val draft = state.setDrafts[set.definition.id]
+                    val completed = state.history.count { it.kind == "set" && it.assetId == set.definition.id }
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(set.definition.title, style = MaterialTheme.typography.titleLarge)
+                            Text("三篇 · 40 道题 · 统一计时", style = MaterialTheme.typography.labelLarge)
+                            set.assets.forEachIndexed { i, asset -> Text("${i + 1}. ${asset.title}") }
+                            Text(if (draft != null) "已答 ${draft.answeredCount} / 40 · ${durationLabel(draft.durationMs)}"
+                                else if (completed > 0) "已完成 $completed 次" else "未开始", modifier = Modifier.testTag("set-status-${set.definition.id}"))
+                            Button(onClick = { model.openSet(set.definition.id) }, enabled = !state.busy,
+                                modifier = Modifier.testTag("open-${set.definition.id}")) { Text(if (draft != null) "继续套题" else "开始套题") }
+                        }
+                    }
+                }
+            } else {
+            item {
                 OutlinedTextField(value = state.query, onValueChange = model::search, label = { Text("搜索文章标题") },
                     singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); keyboard?.hide() }),
@@ -62,7 +85,7 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
             if (visible.isEmpty()) item { Text("没有找到这篇文章，试试其他关键词。", Modifier.padding(vertical = 28.dp)) }
             items(visible, key = { it.id }) { asset ->
                 val draft = state.drafts.any { it.assetId == asset.id }
-                val attempts = state.history.count { it.assetId == asset.id }
+                val attempts = state.history.count { it.kind == "passage" && it.assetId == asset.id }
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,6 +105,7 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
                         }
                     }
                 }
+            }
             }
             item { Text("精选内容来自 IELTS EVO · 阅读进度保存在本机", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp)) }

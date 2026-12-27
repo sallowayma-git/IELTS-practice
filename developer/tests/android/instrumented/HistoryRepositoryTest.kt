@@ -52,7 +52,7 @@ class HistoryRepositoryTest {
             assertEquals(listOf(note), reopenedNotes.annotations(note.versionId).first())
             assertEquals(versionRow, db.annotationDao().version(note.versionId))
             assertEquals(session.asset, reopenedNotes.versionAsset(note.versionId))
-            assertEquals(2, db.openHelper.readableDatabase.version)
+            assertEquals(3, db.openHelper.readableDatabase.version)
         } finally { db.close(); context.deleteDatabase(name) }
     }
 

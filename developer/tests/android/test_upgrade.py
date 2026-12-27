@@ -113,6 +113,20 @@ class UpgradeTests(unittest.TestCase):
         for version, identity in upgrade.ROOM_IDENTITIES.items():
             self.assertEqual(identity, json.loads((SCHEMAS / f"{version}.json").read_text())["database"]["identityHash"])
 
+    def test_version_three_preserves_old_columns_and_fingerprints_both_new_tables(self):
+        for old in (1, 2):
+            before = upgrade.database_snapshot(self.database(old, f"old-{old}"))
+            after = upgrade.database_snapshot(self.database(3, f"new-{old}"))
+            self.assertTrue(upgrade.compare_snapshots(before, after, target_version=3)["passed"])
+            self.assertEqual(set(upgrade.TABLE_KEYS), set(after["tables"]))
+            for table in ("set_drafts", "set_attempts"):
+                changed = copy.deepcopy(after)
+                changed["tables"][table]["rows"] = [["unexpected"]]
+                with self.assertRaises(ValueError):
+                    upgrade.compare_snapshots(before, changed, target_version=3)
+                with self.assertRaises(ValueError):
+                    upgrade.compare_snapshots(after, changed, target_version=3)
+
     def test_schema_one_upgrade_preserves_every_business_column(self):
         before = upgrade.database_snapshot(self.database(1, "old"))
         after = upgrade.database_snapshot(self.database(2, "new"))
@@ -245,7 +259,7 @@ class UpgradeTests(unittest.TestCase):
                     "version_name": "0.2.0-beta.5", "version_code": 6}
         upgrades, devices = self.root / "upgrades", self.root / "devices"
         for api in ("26", "37"):
-            for baseline in upgrade.baselines()["baselines"]:
+            for baseline in create_beta_kit.baselines()["baselines"]:
                 directory = upgrades / f"{api}-{baseline}"
                 directory.mkdir(parents=True)
                 report = {"device": {"sdk": api}, "baseline": baseline, "passed": True,

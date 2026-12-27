@@ -55,28 +55,30 @@ fun HistoryScreen(state: EvoUiState, model: EvoViewModel) {
                     }
                 }
             }
-            items(state.history, key = { it.id }) { attempt ->
-                val checked = attempt.id in management.selectedIds
+            items(state.history, key = { it.key }) { attempt ->
+                val tagId = if (attempt.kind == "set") attempt.key else attempt.id
+                val checked = attempt.key in management.selectedIds
                 OutlinedCard(onClick = {
-                    if (management.managing) model.toggleHistorySelection(attempt.id) else model.review(attempt.id)
-                }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().testTag("history-${attempt.id}").semantics {
+                    if (management.managing) model.toggleHistorySelection(attempt.id, attempt.kind) else model.review(attempt.id, attempt.kind)
+                }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().testTag("history-${tagId}").semantics {
                     if (management.managing) { selected = checked; role = Role.Checkbox }
                 }) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (management.managing) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = checked, onCheckedChange = { model.toggleHistorySelection(attempt.id) }, enabled = !state.busy,
-                                modifier = Modifier.testTag("history-select-${attempt.id}").semantics {
+                            Checkbox(checked = checked, onCheckedChange = { model.toggleHistorySelection(attempt.id, attempt.kind) }, enabled = !state.busy,
+                                modifier = Modifier.testTag("history-select-${tagId}").semantics {
                                     contentDescription = "选择 ${attempt.title}，${dateLabel(attempt.submittedAt)}"
                                 })
                             Text(dateLabel(attempt.submittedAt), style = MaterialTheme.typography.labelMedium)
                         } else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.Center) {
                             Text(dateLabel(attempt.submittedAt), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TextButton(onClick = { model.requestHistoryDelete(attempt.id) }, enabled = !state.busy,
-                                modifier = Modifier.testTag("history-delete-${attempt.id}").semantics {
+                            TextButton(onClick = { model.requestHistoryDelete(attempt.id, attempt.kind) }, enabled = !state.busy,
+                                modifier = Modifier.testTag("history-delete-${tagId}").semantics {
                                     contentDescription = "删除 ${attempt.title}，${dateLabel(attempt.submittedAt)}"
                                 }) { Text("删除") }
                         }
+                        Text(if (attempt.kind == "set") "套题" else "单篇", style = MaterialTheme.typography.labelMedium)
                         Text(attempt.title, style = MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("${scoreLabel(attempt.correct)} / ${scoreLabel(attempt.total)} 题正确", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)

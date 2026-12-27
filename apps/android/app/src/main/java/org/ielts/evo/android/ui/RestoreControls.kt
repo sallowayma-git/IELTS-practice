@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ielts.evo.android.domain.BackupCounts
 
-private fun BackupCounts.description() = "${drafts} 份草稿、${attempts} 条历史、${annotations} 条批注、${annotationVersions} 个文章版本"
+private fun BackupCounts.description() = "${drafts} 份单篇草稿、${attempts} 条单篇历史、${annotations} 条批注、${annotationVersions} 个文章版本、${setDrafts} 份套题草稿、${setAttempts} 条套题历史"
 
 @Composable
 fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
@@ -42,6 +42,8 @@ fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
                 Text("备份中：${preview.manifest.counts.description()}", Modifier.testTag("restore-backup-counts"))
                 Text("本机当前：${preview.local.counts.description()}", Modifier.testTag("restore-local-counts"))
                 Text("恢复将完整覆盖本机学习数据。请先导出当前数据，以便需要时自行恢复。外观设置保留。")
+                if (preview.manifest.formatVersion == 1)
+                    Text("旧格式备份不含套题记录：恢复后将清空本机套题草稿和套题历史。", color = MaterialTheme.colorScheme.error)
                 if (preview.manifest.counts == BackupCounts(0, 0, 0, 0))
                     Text("这是空备份：恢复后将清空全部草稿、历史、批注及文章版本。", color = MaterialTheme.colorScheme.error)
                 Button(onClick = model::requestConfirmation, enabled = state.phase == RestorePhase.PREVIEW,
@@ -58,6 +60,8 @@ fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("本机现有数据：${state.preview!!.local.counts.description()}。")
             Text("将替换为备份中的：${state.preview!!.manifest.counts.description()}。")
+            if (state.preview!!.manifest.formatVersion == 1)
+                Text("此旧备份不含套题数据，现有套题草稿和套题历史将全部清空。", color = MaterialTheme.colorScheme.error)
             Text(if (state.preview!!.manifest.counts == BackupCounts(0, 0, 0, 0)) "空备份将清空全部学习数据。"
                 else "当前草稿、历史和批注将被覆盖。此操作无法自动撤销，外观设置保留。")
         } },

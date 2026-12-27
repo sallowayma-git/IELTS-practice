@@ -1,0 +1,537 @@
+{
+  "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "sets": [
+    {
+      "id": "practice-set-01",
+      "correct": 40,
+      "firstQuestionPerPassageCorrect": 3,
+      "answers": {
+        "p1-high-01": {
+          "q1": [
+            "viii"
+          ],
+          "q2": [
+            "iv"
+          ],
+          "q3": [
+            "ix"
+          ],
+          "q4": [
+            "vi"
+          ],
+          "q5": [
+            "v"
+          ],
+          "q6": [
+            "vii"
+          ],
+          "q7": [
+            "iii"
+          ],
+          "q8": [
+            "x"
+          ],
+          "q9": [
+            "D"
+          ],
+          "q10": [
+            "E"
+          ],
+          "q11": [
+            "B"
+          ],
+          "q12": [
+            "G"
+          ],
+          "q13": [
+            "A"
+          ]
+        },
+        "p2-high-09": {
+          "q1": [
+            "A"
+          ],
+          "q2": [
+            "D"
+          ],
+          "q3": [
+            "B"
+          ],
+          "q4": [
+            "E"
+          ],
+          "q5": [
+            "A"
+          ],
+          "q6": [
+            "D"
+          ],
+          "q7": [
+            "C"
+          ],
+          "q8": [
+            "E"
+          ],
+          "q9": [
+            "B"
+          ],
+          "q10": [
+            "D"
+          ],
+          "q11": [
+            "A"
+          ],
+          "q12": [
+            "C"
+          ],
+          "q13": [
+            "A"
+          ]
+        },
+        "p3-high-229": {
+          "q1": [
+            "NO"
+          ],
+          "q2": [
+            "NOT GIVEN"
+          ],
+          "q3": [
+            "NOT GIVEN"
+          ],
+          "q4": [
+            "YES"
+          ],
+          "q5": [
+            "B"
+          ],
+          "q6": [
+            "C"
+          ],
+          "q7": [
+            "C"
+          ],
+          "q8": [
+            "D"
+          ],
+          "q9": [
+            "G"
+          ],
+          "q10": [
+            "B"
+          ],
+          "q11": [
+            "F"
+          ],
+          "q12": [
+            "I"
+          ],
+          "q13": [
+            "K"
+          ],
+          "q14": [
+            "D"
+          ]
+        }
+      }
+    },
+    {
+      "id": "practice-set-02",
+      "correct": 40,
+      "firstQuestionPerPassageCorrect": 3,
+      "answers": {
+        "p1-high-24": {
+          "q1": [
+            "FALSE"
+          ],
+          "q2": [
+            "TRUE"
+          ],
+          "q3": [
+            "NOT GIVEN"
+          ],
+          "q4": [
+            "TRUE"
+          ],
+          "q5": [
+            "NOT GIVEN"
+          ],
+          "q6": [
+            "FALSE"
+          ],
+          "q7": [
+            "waterproof cloth"
+          ],
+          "q8": [
+            "waste strips"
+          ],
+          "q9": [
+            "rigid"
+          ],
+          "q10": [
+            "stabilise"
+          ],
+          "q11": [
+            "steam engines"
+          ],
+          "q12": [
+            "pneumatic tyre"
+          ],
+          "q13": [
+            "mass production"
+          ]
+        },
+        "p2-high-235": {
+          "q1": [
+            "Siberian polecat"
+          ],
+          "q2": [
+            "Europe"
+          ],
+          "q3": [
+            "prairie dog"
+          ],
+          "q4": [
+            "B"
+          ],
+          "q5": [
+            "H"
+          ],
+          "q6": [
+            "A"
+          ],
+          "q7": [
+            "F"
+          ],
+          "q8": [
+            "G"
+          ],
+          "q9": [
+            "E"
+          ],
+          "q10": [
+            "E"
+          ],
+          "q11": [
+            "H"
+          ],
+          "q12": [
+            "D"
+          ],
+          "q13": [
+            "I"
+          ]
+        },
+        "p3-low-44": {
+          "q1": [
+            "YES"
+          ],
+          "q2": [
+            "NOT GIVEN"
+          ],
+          "q3": [
+            "NOT GIVEN"
+          ],
+          "q4": [
+            "NO"
+          ],
+          "q5": [
+            "beans"
+          ],
+          "q6": [
+            "group"
+          ],
+          "q7": [
+            "match"
+          ],
+          "q8": [
+            "untrue"
+          ],
+          "q9": [
+            "anxious"
+          ],
+          "q10": [
+            "Asch"
+          ],
+          "q11": [
+            "internalization"
+          ],
+          "q12": [
+            "valid"
+          ],
+          "q13": [
+            "identification"
+          ],
+          "q14": [
+            "teenagers"
+          ]
+        }
+      }
+    },
+    {
+      "id": "practice-set-03",
+      "correct": 40,
+      "firstQuestionPerPassageCorrect": 3,
+      "answers": {
+        "p1-medium-20": {
+          "q1": [
+            "photographic film"
+          ],
+          "q2": [
+            "Bakelite"
+          ],
+          "q3": [
+            "electrical switches"
+          ],
+          "q4": [
+            "Britain"
+          ],
+          "q5": [
+            "fireproof"
+          ],
+          "q6": [
+            "glass"
+          ],
+          "q7": [
+            "foam"
+          ],
+          "q8": [
+            "FALSE"
+          ],
+          "q9": [
+            "NOT GIVEN"
+          ],
+          "q10": [
+            "FALSE"
+          ],
+          "q11": [
+            "TRUE"
+          ],
+          "q12": [
+            "FALSE"
+          ],
+          "q13": [
+            "TRUE"
+          ]
+        },
+        "p2-low-06": {
+          "q1": [
+            "G"
+          ],
+          "q2": [
+            "E"
+          ],
+          "q3": [
+            "C"
+          ],
+          "q4": [
+            "B"
+          ],
+          "q5": [
+            "C"
+          ],
+          "q6": [
+            "C"
+          ],
+          "q7": [
+            "E"
+          ],
+          "q8": [
+            "B"
+          ],
+          "q9": [
+            "D"
+          ],
+          "q10": [
+            "B"
+          ],
+          "q11": [
+            "mound"
+          ],
+          "q12": [
+            "water"
+          ],
+          "q13": [
+            "fans"
+          ]
+        },
+        "p3-high-15": {
+          "q1": [
+            "YES"
+          ],
+          "q2": [
+            "NO"
+          ],
+          "q3": [
+            "YES"
+          ],
+          "q4": [
+            "NO"
+          ],
+          "q5": [
+            "NOT GIVEN"
+          ],
+          "q6": [
+            "pods"
+          ],
+          "q7": [
+            "physical environment"
+          ],
+          "q8": [
+            "mother"
+          ],
+          "q9": [
+            "A"
+          ],
+          "q10": [
+            "C"
+          ],
+          "q11": [
+            "D"
+          ],
+          "q12": [
+            "G"
+          ],
+          "q13": [
+            "D"
+          ],
+          "q14": [
+            "F"
+          ]
+        }
+      }
+    },
+    {
+      "id": "practice-set-04",
+      "correct": 40,
+      "firstQuestionPerPassageCorrect": 3,
+      "answers": {
+        "p1-medium-33": {
+          "q1": [
+            "FALSE"
+          ],
+          "q2": [
+            "NOT GIVEN"
+          ],
+          "q3": [
+            "TRUE"
+          ],
+          "q4": [
+            "FALSE"
+          ],
+          "q5": [
+            "NOT GIVEN"
+          ],
+          "q6": [
+            "TRUE"
+          ],
+          "q7": [
+            "FALSE"
+          ],
+          "q8": [
+            "brick"
+          ],
+          "q9": [
+            "shape"
+          ],
+          "q10": [
+            "countryside"
+          ],
+          "q11": [
+            "statues"
+          ],
+          "q12": [
+            "tunnel"
+          ],
+          "q13": [
+            "pollution"
+          ]
+        },
+        "p2-high-14": {
+          "q1": [
+            "vi"
+          ],
+          "q2": [
+            "iii"
+          ],
+          "q3": [
+            "i"
+          ],
+          "q4": [
+            "v"
+          ],
+          "q5": [
+            "ix"
+          ],
+          "q6": [
+            "viii"
+          ],
+          "q7": [
+            "A"
+          ],
+          "q8": [
+            "D"
+          ],
+          "q9": [
+            "infrastructure"
+          ],
+          "q10": [
+            "spaceships"
+          ],
+          "q11": [
+            "communication"
+          ],
+          "q12": [
+            "laboratories"
+          ],
+          "q13": [
+            "colonisation"
+          ]
+        },
+        "p3-low-07": {
+          "q1": [
+            "A"
+          ],
+          "q2": [
+            "E"
+          ],
+          "q3": [
+            "B"
+          ],
+          "q4": [
+            "F"
+          ],
+          "q5": [
+            "C"
+          ],
+          "q6": [
+            "B"
+          ],
+          "q7": [
+            "16"
+          ],
+          "q8": [
+            "Bach"
+          ],
+          "q9": [
+            "coaches"
+          ],
+          "q10": [
+            "FALSE"
+          ],
+          "q11": [
+            "NOT GIVEN"
+          ],
+          "q12": [
+            "FALSE"
+          ],
+          "q13": [
+            "TRUE"
+          ],
+          "q14": [
+            "NOT GIVEN"
+          ]
+        }
+      }
+    }
+  ]
+}

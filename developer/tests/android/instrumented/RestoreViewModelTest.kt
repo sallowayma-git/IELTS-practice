@@ -14,10 +14,10 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class RestoreViewModelTest {
     private class Repository : BackupRestoreRepository {
-        var current = BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList()).localState()
+        var current = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
         var replacements = 0; var fail = false; var gate: CompletableDeferred<Unit>? = null
         override suspend fun current() = current
-        override suspend fun replace(snapshot: BackupSnapshotV1, expected: String): LocalRestoreState {
+        override suspend fun replace(snapshot: BackupSnapshot, expected: String): LocalRestoreState {
             if (current.fingerprint != expected) throw StaleRestorePreview(current)
             replacements++; gate?.await(); if (fail) error("write failed")
             current = snapshot.localState(); return current
@@ -32,7 +32,7 @@ class RestoreViewModelTest {
             cancelledReadCleanup?.let { cleanup ->
                 try { awaitCancellation() } finally { withContext(NonCancellable) { cleanup.await() } }
             }
-            return PreparedRestore("prepared", File("unused"), BackupManifestV1(exportedAt = "time", applicationId = "app",
+            return PreparedRestore("prepared", File("unused"), BackupManifest(exportedAt = "time", applicationId = "app",
                 versionName = "beta.3", versionCode = 4, counts = backupFixture().counts(), payloadSha256 = "hash"), "archive", backupFixture())
         }
         override suspend fun verify(backup: PreparedRestore) { if (verifyFails) error("Changed staging") }
@@ -105,10 +105,10 @@ class RestoreViewModelTest {
     }
     @Test fun recoveryClassifiesCommittedAndRolledBackOperationsWithoutReplay() = exercise { _, repo, importer, journal, operations, store ->
         for (committed in listOf(false, true)) {
-            val before = BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList()).localState()
+            val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
             val after = backupFixture().localState()
             repo.current = if (committed) after else before
-            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint)
+            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 2)
             val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle(mapOf("restorePending" to true)))
             store.put("restart-$committed", restarted); runCurrent()
             assertTrue(restarted.state.value.message!!.contains(if (committed) "完整一致" else "未提交"))
@@ -121,6 +121,24 @@ class RestoreViewModelTest {
         advanceUntilIdle()
         assertEquals(RestorePhase.SUCCESS, model.state.value.phase)
         assertTrue(model.state.value.message!!.contains("标记")); assertEquals(backupFixture().localState(), repo.current)
+    }
+
+    @Test fun legacyJournalIsClassifiedUsingOriginalFourTableFingerprint() = exercise { _, repo, importer, journal, operations, store ->
+        val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
+        val after = backupFixture().localState()
+        for (committed in listOf(false, true)) {
+            repo.current = if (committed) after else before
+            journal.record = RestoreOperationRecord("legacy", requireNotNull(before.legacyFingerprint), after.legacyFingerprint)
+            val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
+            store.put("legacy-$committed", restarted); runCurrent()
+            assertTrue(restarted.state.value.message!!.contains(if (committed) "完整一致" else "未提交"))
+        }
+        repo.current = sixTableFixture().localState()
+        journal.record = RestoreOperationRecord("legacy-with-new-data", requireNotNull(before.legacyFingerprint), after.legacyFingerprint)
+        val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
+        store.put("legacy-new-data", restarted); runCurrent()
+        assertFalse(restarted.state.value.message!!.contains("完整一致"))
+        assertEquals(0, repo.replacements)
     }
     @Test fun disposedOwnersRetainExclusivityUntilCancelledReadCleanupCompletes() = exercise { model, repo, importer, journal, operations, store ->
         val cleanup = CompletableDeferred<Unit>()

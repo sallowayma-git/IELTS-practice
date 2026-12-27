@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "sets": [
+    {
+      "id": "practice-set-01",
+      "title": "阅读练习组合 01",
+      "assetIds": [
+        "p1-high-01",
+        "p2-high-09",
+        "p3-high-229"
+      ],
+      "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+      "assetSha256": {
+        "p1-high-01": "becb79113bf73eed8e2004694586a4c893859f730e64568add05a795a16b4d9f",
+        "p2-high-09": "6827a951caa10b571c8b49d5cb027efa88fa6ef7936a5ecd0be2f7a88782199a",
+        "p3-high-229": "122317bf1ae0137dbc70c8a1060cac57bff30a994dc64fa0b68b4dd43aeff27e"
+      }
+    },
+    {
+      "id": "practice-set-02",
+      "title": "阅读练习组合 02",
+      "assetIds": [
+        "p1-high-24",
+        "p2-high-235",
+        "p3-low-44"
+      ],
+      "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+      "assetSha256": {
+        "p1-high-24": "5bf201118670d43ce3f9972d16d61151e525f3a17a0267a99e2c4036355494aa",
+        "p2-high-235": "e3703da128a8bbfaf354f635df405122528dd97ef6508db0b9cef53333a1a266",
+        "p3-low-44": "df8475040c18985a1dd3ca206b7ce85329ba32a4fccac5cd95bc455cc8336d12"
+      }
+    },
+    {
+      "id": "practice-set-03",
+      "title": "阅读练习组合 03",
+      "assetIds": [
+        "p1-medium-20",
+        "p2-low-06",
+        "p3-high-15"
+      ],
+      "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+      "assetSha256": {
+        "p1-medium-20": "f18cdef2b6b3c62f45ae0e0611c73023f463355819d470d62295bb8e1462603e",
+        "p2-low-06": "76fd534bb8aab0b995d185ba19faf7ff34cbd04ad4020471bb5cce973a9c97f9",
+        "p3-high-15": "84ecb89035fda6d4e993e7e25c15f594a3b565deba9fb712bf5f0e499dda4b78"
+      }
+    },
+    {
+      "id": "practice-set-04",
+      "title": "阅读练习组合 04",
+      "assetIds": [
+        "p1-medium-33",
+        "p2-high-14",
+        "p3-low-07"
+      ],
+      "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+      "assetSha256": {
+        "p1-medium-33": "8d17ddc9551f3c14a628d4d4d92b50ffe6661599f4a5ab9cfddd52726df189bc",
+        "p2-high-14": "6b8fc7852656abc6c303e953fc31a1a03067e784c63cad81275e33f1efd2a11a",
+        "p3-low-07": "2fce740e41d5b09cb79f78baed9dd94ab90b5f85649828d4f681677f7cae44b7"
+      }
+    }
+  ]
+}

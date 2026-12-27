@@ -6,11 +6,12 @@ import java.security.MessageDigest
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.encodeToStream
 
-fun BackupSnapshotV1.canonical() = copy(drafts = drafts.sortedBy { it.assetId }, attempts = attempts.sortedBy { it.id },
-    annotationVersions = annotationVersions.sortedBy { it.id }, annotations = annotations.sortedBy { it.id })
+fun BackupSnapshot.canonical() = copy(drafts = drafts.sortedBy { it.assetId }, attempts = attempts.sortedBy { it.id },
+    annotationVersions = annotationVersions.sortedBy { it.id }, annotations = annotations.sortedBy { it.id },
+    setDrafts = setDrafts.sortedBy { it.setId }, setAttempts = setAttempts.sortedBy { it.id })
 
 @OptIn(ExperimentalSerializationApi::class)
-fun BackupSnapshotV1.fingerprint(): String {
+fun BackupSnapshot.fingerprint(): String {
     val digest = MessageDigest.getInstance("SHA-256")
     val sink = object : OutputStream() {
         override fun write(value: Int) {}
@@ -20,8 +21,15 @@ fun BackupSnapshotV1.fingerprint(): String {
     return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
 }
 
-data class LocalRestoreState(val counts: BackupCounts, val fingerprint: String)
-fun BackupSnapshotV1.localState() = LocalRestoreState(counts(), fingerprint())
+fun BackupSnapshot.legacyFingerprint(): String? {
+    if (setDrafts.isNotEmpty() || setAttempts.isNotEmpty()) return null
+    val value = canonical()
+    return BackupArchive.sha256(EvoJson.encodeToString(LegacyBackupSnapshot.serializer(),
+        LegacyBackupSnapshot(value.drafts, value.attempts, value.annotationVersions, value.annotations)).toByteArray(Charsets.UTF_8))
+}
+
+data class LocalRestoreState(val counts: BackupCounts, val fingerprint: String, val legacyFingerprint: String? = null)
+fun BackupSnapshot.localState() = LocalRestoreState(counts(), fingerprint(), legacyFingerprint())
 
 class StaleRestorePreview(val current: LocalRestoreState) : IllegalStateException("Local learning data changed")
 class BackupImportException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)

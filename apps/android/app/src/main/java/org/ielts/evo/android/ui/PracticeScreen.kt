@@ -46,10 +46,10 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
     val asset = session.asset
     val draft = session.draft
     var confirmSubmit by remember(draft.id) { mutableStateOf(false) }
-    val passageState = remember(draft.id) { LazyListState(draft.passageIndex, draft.passageOffset) }
-    val questionsState = remember(draft.id) { LazyListState(draft.questionIndex, draft.questionOffset) }
-    PersistScroll("passage", passageState, model)
-    PersistScroll("questions", questionsState, model)
+    val passageState = remember(draft.id, asset.id) { LazyListState(draft.passageIndex, draft.passageOffset) }
+    val questionsState = remember(draft.id, asset.id) { LazyListState(draft.questionIndex, draft.questionOffset) }
+    PersistScroll("passage", passageState, model, asset.id)
+    PersistScroll("questions", questionsState, model, asset.id)
     val targetIndices = remember(asset.id) {
         buildMap {
             var index = 0
@@ -99,18 +99,28 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
                                     Text(if (draft.manuallyPaused) "继续计时" else "暂停计时")
                                 }
                             }
+                            state.setSession?.let { set ->
+                                Text(set.snapshot.definition.title, style = MaterialTheme.typography.labelLarge)
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    set.snapshot.assets.forEachIndexed { i, passage ->
+                                        FilterChip(selected = passage.id == asset.id,
+                                            onClick = { finishInput(); model.switchPassage(passage.id) }, enabled = !state.busy,
+                                            label = { Text("第 ${i + 1} 篇") }, modifier = Modifier.testTag("set-passage-${i + 1}"))
+                                    }
+                                }
+                            }
                             Text(asset.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween) {
-                                val answered = draft.answers.values.count { values -> values.any(String::isNotBlank) }
+                                val answered = state.setSession?.draft?.answeredCount ?: draft.answers.values.count { values -> values.any(String::isNotBlank) }
                                 Column {
-                                    Text("已答 $answered / ${asset.questions.size}", style = MaterialTheme.typography.labelMedium)
+                                    Text("已答 $answered / ${if (state.setSession != null) 40 else asset.questions.size}", style = MaterialTheme.typography.labelMedium)
                                     Text(if (state.saveError != null) "尚未保存" else if (state.savedRevision < draft.revision) "保存中…" else "已保存",
                                         color = if (state.saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("save-status"))
                                 }
-                                Button(onClick = { finishInput(); confirmSubmit = true }, enabled = !state.busy, modifier = Modifier.testTag("submit-practice")) { Text("提交练习") }
+                                Button(onClick = { finishInput(); confirmSubmit = true }, enabled = !state.busy, modifier = Modifier.testTag("submit-practice")) { Text(if (state.setSession != null) "提交整套" else "提交练习") }
                             }
                             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             state.saveError?.let {
@@ -122,14 +132,20 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
                         }
                     }
                     LazyRow(modifier = Modifier.testTag("question-jumps"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(asset.questions, key = { it.id }) { question ->
-                            val answered = draft.answers[question.id].orEmpty().any(String::isNotBlank)
-                            val marked = question.id in draft.marked
-                            Surface(onClick = { finishInput(); model.jump(question.id) }, enabled = !state.busy, shape = CircleShape,
+                        val passages = state.setSession?.snapshot?.assets ?: listOf(asset)
+                        items(passages.flatMap { p -> p.questions.map { p.id to it } }, key = { "${it.first}:${it.second.id}" }) { (assetId, question) ->
+                            val questionDraft = state.setSession?.draft?.passageDraft(assetId) ?: draft
+                            val answered = questionDraft.answers[question.id].orEmpty().any(String::isNotBlank)
+                            val marked = question.id in questionDraft.marked
+                            val selected = assetId == asset.id && question.id == draft.currentQuestionId
+                            Surface(onClick = {
+                                finishInput()
+                                if (state.setSession != null) model.switchPassage(assetId, question.id) else model.jump(question.id)
+                            }, enabled = !state.busy, shape = CircleShape,
                                 color = if (answered) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(if (question.id == draft.currentQuestionId) 2.dp else 1.dp,
-                                    if (question.id == draft.currentQuestionId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(46.dp).testTag("jump-${question.id}").semantics {
+                                border = BorderStroke(if (selected) 2.dp else 1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(46.dp).testTag(if (state.setSession != null) "set-jump-${question.displayNumber}" else "jump-${question.id}").semantics {
                                     contentDescription = "第 ${question.displayNumber} 题，${if (answered) "已答" else "未答"}${if (marked) "，已标记" else ""}"
                                 }) {
                                 Box(contentAlignment = Alignment.Center) { Text(question.displayNumber + if (marked) "·" else "", fontWeight = FontWeight.Medium) }
@@ -144,11 +160,11 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
                 // Keep the focused questions subtree at the same composition location
                 // when the IME takes the available height across the dual-pane boundary.
                 Row(Modifier.weight(1f).fillMaxWidth().then(if (dualPane) Modifier.testTag("dual-pane") else Modifier)) {
-                    if (dualPane || draft.pane == "passage") key("passage") {
+                    if (dualPane || draft.pane == "passage") key("passage", asset.id) {
                         AnnotatedPassagePane(asset, passageState, annotations, Modifier.weight(1f).fillMaxHeight())
                     }
                     if (dualPane) VerticalDivider()
-                    if (dualPane || draft.pane == "questions") key("questions") {
+                    if (dualPane || draft.pane == "questions") key("questions", asset.id) {
                         QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f).fillMaxHeight())
                     }
                 }
@@ -156,9 +172,11 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
         }
     }
     if (confirmSubmit) {
-        val unanswered = asset.questions.count { draft.answers[it.id].orEmpty().none(String::isNotBlank) }
-        AlertDialog(onDismissRequest = { confirmSubmit = false }, title = { Text("提交这篇练习？") },
-            text = { Text(if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。",
+        val total = if (state.setSession != null) 40 else asset.questions.size
+        val answered = state.setSession?.draft?.answeredCount ?: draft.answers.values.count { it.any(String::isNotBlank) }
+        val unanswered = total - answered
+        AlertDialog(onDismissRequest = { confirmSubmit = false }, title = { Text(if (state.setSession != null) "提交整套练习？" else "提交这篇练习？") },
+            text = { Text(if (state.setSession != null) "已答 $answered / $total，还有 $unanswered 道题未作答。提交后整套保存为一条历史记录，可查看三篇原文、答案与解析。" else if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。",
                 modifier = Modifier.verticalScroll(rememberScrollState()).testTag("submit-message")) },
             confirmButton = { Button(onClick = { confirmSubmit = false; model.submit() }, modifier = Modifier.testTag("confirm-submit")) { Text("确认提交") } },
             dismissButton = { TextButton(onClick = { confirmSubmit = false }) { Text("继续作答") } })
@@ -176,10 +194,10 @@ private fun PracticeTabs(draft: Draft, busy: Boolean, onPane: (String) -> Unit) 
 }
 
 @Composable
-private fun PersistScroll(pane: String, list: LazyListState, model: EvoViewModel) {
+private fun PersistScroll(pane: String, list: LazyListState, model: EvoViewModel, assetId: String) {
     LaunchedEffect(list) {
         snapshotFlow { if (list.isScrollInProgress) null else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
-            .filterNotNull().distinctUntilChanged().collect { (index, offset) -> model.scroll(pane, index, offset) }
+            .filterNotNull().distinctUntilChanged().collect { (index, offset) -> model.scroll(pane, index, offset, assetId) }
     }
 }
 

@@ -1,6 +1,8 @@
-# Android internal stable reading
+# Android reading practice
 
-The current internal stable distribution is **0.2.0 (version code 7)**. It
+The P4-01 candidate is **0.3.0-beta.1 (version code 8)** with four fixed reading practice combinations. See the [set contract](../../developer/tests/android/READING_SETS.md). It is awaiting review; physical study-tools acceptance belongs to P4-07.
+
+The independently accepted internal stable distribution is **0.2.0 (version code 7)**. It
 retains the Debug channel, package ID and authorized preview certificate.
 See the [P3-04 release notes](../../developer/tests/android/reports/p3-04/RELEASE_NOTES.md),
 [installation instructions](../../developer/tests/android/reports/p3-04/UPGRADE.md)
@@ -14,7 +16,7 @@ Settings supports unencrypted learning-data backup export through the system doc
 The versioned ZIP retains drafts, immutable history, annotations and frozen content versions;
 it excludes appearance settings. Export verifies the saved bytes before reporting success.
 **Select backup and restore** opens the system picker, validates compatibility and shows backup/local counts.
-A second confirmation completely replaces all four learning tables; an empty backup clears them.
+A second confirmation completely replaces all six learning tables; an empty backup clears them.
 Appearance settings are preserved. Export current data first. Import is limited to a 32 MiB ZIP,
 a 64 KiB manifest and a 32 MiB decompressed payload. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
 
@@ -43,9 +45,9 @@ The minimum device API is 26. Compile and target API are 37. The packaged readin
 
 ## Structure
 
-`app` is the only Android module. `domain` contains serializable content/snapshot models, the independent scorer and a monotonic practice clock. `data` implements `ReadingRepository`, Room transactions and DataStore display preferences. `ui` uses Compose and a ViewModel/StateFlow. UI code does not access Room directly.
+`app` is the only Android module. `domain` contains serializable content/snapshot models, the independent scorer and a monotonic practice clock. `data` implements `ReadingRepository`, `ReadingSetRepository`, Room transactions and DataStore display preferences. `ui` uses Compose and a ViewModel/StateFlow. UI code does not access Room directly.
 
-Room schema version 2 has one draft per passage, one immutable attempt per submitted draft ID, and separate versioned annotation snapshots and records. The explicit 1-to-2 migration only adds annotation tables and indices; it retains every draft and attempt column. Each draft and attempt carries its content snapshot; updates to the packaged content cannot silently change an existing history detail. Draft revision checks reject stale replacements. Submission scores, inserts history and removes the draft in one transaction. Repeating a submission returns the original attempt.
+Room schema version 3 adds separate set drafts and immutable whole-set attempts through the additive 2-to-3 migration. Existing schema 2 has one draft per passage, one immutable attempt per submitted draft ID, and separate versioned annotation snapshots and records. The explicit 1-to-2 migration only adds annotation tables and indices; it retains every draft and attempt column. Each draft and attempt carries its content snapshot; updates to the packaged content cannot silently change an existing history detail. Draft revision checks reject stale replacements. Submission scores, inserts history and removes the draft in one transaction. Repeating a submission returns the original attempt.
 
 Input is reflected immediately and queued for serialized persistence. The saved indicator advances only after Room commits. Leaving or submitting waits for pending saves; failures retain the current input and expose a retry. The timer uses elapsed realtime and excludes background, manual pause and time away from practice. Its accumulated value is persisted with edits and periodically while active.
 

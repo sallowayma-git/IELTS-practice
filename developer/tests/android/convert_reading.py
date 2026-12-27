@@ -456,20 +456,50 @@ def build_pack():
     return {"schemaVersion": 1, "sourceCommit": COMMIT, "assets": assets}
 
 
+def build_sets(pack):
+    catalog = json.loads((HERE / "sets.json").read_text(encoding="utf-8"))
+    assets = {a["id"]: a for a in pack["assets"]}
+    if catalog["schemaVersion"] != 1 or [s["id"] for s in catalog["sets"]] != [f"practice-set-{i:02}" for i in range(1, 5)]:
+        raise ValueError("Invalid fixed set inventory")
+    used = []
+    for entry in catalog["sets"]:
+        ids = entry["assetIds"]
+        if len(ids) != 3 or len(set(ids)) != 3 or entry["sourceCommit"] != COMMIT:
+            raise ValueError("Invalid three-passage set")
+        passages = [assets[i] for i in ids]
+        if [a["category"] for a in passages] != ["P1", "P2", "P3"]:
+            raise ValueError("Incorrect passage order")
+        questions = [[q for g in a["groups"] for q in g["questions"]] for a in passages]
+        if [len(q) for q in questions] != [13, 13, 14] or [q["displayNumber"] for qs in questions for q in qs] != list(map(str, range(1, 41))):
+            raise ValueError("Set must cover positions 1 through 40 exactly once")
+        if entry["assetSha256"] != {a["id"]: a["source"]["sha256"] for a in passages}:
+            raise ValueError("Set provenance differs from pinned source")
+        for qs in questions:
+            if len({q["id"] for q in qs}) != len(qs) or any(q["weight"] != 1 or not q["correctAnswers"] or not q["explanation"] for q in qs):
+                raise ValueError("Incomplete set scoring mapping")
+        used.extend(ids)
+    if len(used) != 12 or set(used) != set(assets):
+        raise ValueError("Fixed sets must use all twelve independent passages once")
+    return catalog
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify generated content without changing files")
     args = parser.parse_args()
     pack = build_pack()
     data = encoded(pack)
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_bytes() != data:
-            raise SystemExit("Reading pack is missing or stale; run convert_reading.py")
-    else:
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_bytes(data)
+    catalog = build_sets(pack)
+    for output, contents in [(OUTPUT, data), (OUTPUT.with_name("sets.json"), encoded(catalog))]:
+        if args.check:
+            if not output.exists() or output.read_bytes() != contents:
+                raise SystemExit(f"Reading content is missing or stale: {output}; run convert_reading.py")
+        else:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(contents)
     count = sum(len(g["questions"]) for a in pack["assets"] for g in a["groups"])
     print(f"Reading pack verified: {len(pack['assets'])} passages, {count} questions, SHA256 {hashlib.sha256(data).hexdigest()}")
+    print("Fixed reading sets verified: 4 sets, 3 passages and 40 scored positions per set")
 
 
 if __name__ == "__main__":

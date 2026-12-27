@@ -51,6 +51,23 @@ class BackupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "count"):
             verify_archive(self.archive)
 
+    def test_v2_requires_both_new_categories_and_preserves_old_record_json(self):
+        original = json.loads(self.payload)
+        data = dict(original, setDrafts=[], setAttempts=[])
+        self.payload = json.dumps(data, ensure_ascii=False).encode()
+        self.manifest.update(formatVersion=2, databaseVersion=3, payloadSha256=hashlib.sha256(self.payload).hexdigest())
+        self.manifest["counts"].update(setDrafts=0, setAttempts=0)
+        self.write()
+        manifest, actual = verify_archive(self.archive)
+        self.assertEqual(2, manifest["formatVersion"])
+        self.assertEqual(original["drafts"], actual["drafts"])
+        del data["setDrafts"]
+        self.payload = json.dumps(data).encode()
+        self.manifest["payloadSha256"] = hashlib.sha256(self.payload).hexdigest()
+        self.write()
+        with self.assertRaisesRegex(ValueError, "categories"):
+            verify_archive(self.archive)
+
     def test_missing_versions_are_rejected_even_with_a_matching_digest(self):
         data = json.loads(self.payload)
         data["annotationVersions"] = []

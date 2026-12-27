@@ -23,6 +23,10 @@ interface ReadingRepository {
     suspend fun submit(draft: Draft): Attempt
     suspend fun attempt(id: String): Attempt
     suspend fun deleteAttempts(ids: Set<String>): Int
+    suspend fun deleteHistory(entries: List<AttemptSummary>): Int {
+        require(entries.all { it.kind == "passage" })
+        return deleteAttempts(entries.map { it.id }.toSet())
+    }
 }
 
 class RoomReadingRepository(
@@ -91,6 +95,14 @@ class RoomReadingRepository(
         // Stay below older SQLite bind limits, with one commit for every batch.
         return database.operations.write { database.withTransaction {
             ids.chunked(900).sumOf { dao.deleteAttempts(it) }
+        } }
+    }
+
+    override suspend fun deleteHistory(entries: List<AttemptSummary>): Int {
+        require(entries.all { it.kind in setOf("passage", "set") })
+        return database.operations.write { database.withTransaction {
+            entries.filter { it.kind == "passage" }.map { it.id }.distinct().chunked(900).sumOf { dao.deleteAttempts(it) } +
+                entries.filter { it.kind == "set" }.map { it.id }.distinct().chunked(900).sumOf { database.readingSetDao().deleteAttempts(it) }
         } }
     }
 

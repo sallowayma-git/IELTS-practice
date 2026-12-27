@@ -1,10 +1,21 @@
 # Android verification
 
+P4-01 targets **0.3.0-beta.1 / 8**, Room **3**, backup format **2**. Dispatch
+`verify_sets=true` for the complete reading-set candidate gate: **260 device
+executions**, the six existing observed restore interruptions, two additional
+set process restarts, **sixteen original-APK upgrades**, eight actual format-1
+export/import paths and six actual format-2 rejection paths in original apps.
+The gate retains every previous device profile and adds set-specific keyboard,
+rotation, dark-theme and 200% font checks. No real device is operated for P4-01.
+See [READING_SETS.md](READING_SETS.md) for the fixed inventory and invariants.
+
+The following release descriptions are historical accepted baselines.
+
 The [stable recovery guide](../../../apps/android/RECOVERY.md) and
 [P3-05 exercise report](reports/p3-05/README.md) document recovery against the
 accepted original stable artifact, with fresh emulator and preserving device evidence.
 
-P3-04 delivers internal stable **0.2.0 / 7**. The current gate retains **219
+P3-04 delivers internal stable **0.2.0 / 7**. That gate retained **219
 device executions** and six observed process interruptions, expands to **fourteen
 original-APK upgrades**, and requires **six forward and four reverse backup file
 paths** on API 26/37. Accepted original beta.5 is pinned to main
