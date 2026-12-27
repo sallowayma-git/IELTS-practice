@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Export in the candidate, then restore unchanged bytes in a fresh original receiver."""
+"""Export in the candidate, then verify compatibility or rejection in an original receiver."""
 import argparse
 import json
 from pathlib import Path
 import re
 import time
 
-from backup_compatibility import RESTORE_BASELINES, read_export, transfer_export, verify_export
+from backup_compatibility import SET_RESTORE_BASELINES as RESTORE_BASELINES, read_export, transfer_export, verify_export
 from upgrade_support import (Adb, PACKAGE, baselines, compare_snapshots, database_snapshot,
                              snapshot_summary, validate_baseline, validate_target, write_json)
 from verify_physical_upgrade_ui import Ui
@@ -103,6 +103,27 @@ def restore_original(args, adb, report):
             before["preferences_sha256"] == source["preferences_sha256"]):
         raise ValueError("Receiver must have different learning data and local appearance preferences")
     report["before"] = snapshot_summary(before)
+
+    if export["manifest"]["formatVersion"] == 2:
+        if not all(export["manifest"]["counts"][category] > 0 for category in ("setDrafts", "setAttempts")):
+            raise ValueError("New-format rejection must exercise real set records")
+        adb.launch()
+        ui.click("设置")
+        ui.click("选择备份并恢复", scroll=True)
+        Picker(adb).select()
+        message = "此备份格式或数据库版本不受支持，当前支持格式 1、数据库 2。"
+        ui.nodes(lambda node: message in ui.text(node), scroll=True)
+        adb.screenshot(receiver + "-unsupported-format")
+        adb.stop()
+        rejected = adb.snapshot(args.output / "rejected")
+        report["rejection_comparison"] = compare_snapshots(before, rejected)
+        report["rejection_observed"] = True
+        report["rejection_message"] = message
+        adb.launch()
+        ui.expect("今天，读懂一篇。")
+        adb.stop()
+        report["restart_comparison"] = compare_snapshots(before, adb.snapshot(args.output / "restart"))
+        return
 
     def preview():
         adb.launch()

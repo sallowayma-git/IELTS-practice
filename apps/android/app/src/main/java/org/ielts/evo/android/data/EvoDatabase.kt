@@ -39,7 +39,9 @@ data class AttemptEntity(
 
 data class DraftSummary(val assetId: String, val draftId: String, val updatedAt: String)
 data class AttemptSummary(val id: String, val assetId: String, val title: String, val submittedAt: String,
-    val correct: Double, val total: Double, val durationMs: Long)
+    val correct: Double, val total: Double, val durationMs: Long, val kind: String = "passage") {
+    val key: String get() = "$kind:$id"
+}
 
 @Dao
 interface ReadingDao {
@@ -79,15 +81,17 @@ interface ReadingDao {
     @Query("DELETE FROM attempts WHERE id IN (:ids)")
     suspend fun deleteAttempts(ids: List<String>): Int
 
-    @Query("SELECT id, assetId, title, submittedAt, correct, total, durationMs FROM attempts ORDER BY submittedAt DESC")
+    @Query("SELECT id, assetId, title, submittedAt, correct, total, durationMs, 'passage' AS kind FROM attempts UNION ALL SELECT id, setId AS assetId, title, submittedAt, correct, total, durationMs, 'set' AS kind FROM set_attempts ORDER BY submittedAt DESC, kind, id DESC")
     fun history(): Flow<List<AttemptSummary>>
 }
 
-@Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class], version = 2, exportSchema = true)
+@Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class,
+    SetDraftEntity::class, SetAttemptEntity::class], version = 3, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
     val operations = LearningDataCoordinator()
     abstract fun readingDao(): ReadingDao
     abstract fun annotationDao(): AnnotationDao
+    abstract fun readingSetDao(): ReadingSetDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -99,8 +103,17 @@ abstract class EvoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `set_drafts` (`setId` TEXT NOT NULL, `draftId` TEXT NOT NULL, `revision` INTEGER NOT NULL, `updatedAt` TEXT NOT NULL, `draftJson` TEXT NOT NULL, `snapshotJson` TEXT NOT NULL, PRIMARY KEY(`setId`))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_set_drafts_draftId` ON `set_drafts` (`draftId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `set_attempts` (`id` TEXT NOT NULL, `setId` TEXT NOT NULL, `title` TEXT NOT NULL, `submittedAt` TEXT NOT NULL, `correct` REAL NOT NULL, `total` REAL NOT NULL, `durationMs` INTEGER NOT NULL, `attemptJson` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_set_attempts_setId` ON `set_attempts` (`setId`)")
+            }
+        }
+
         fun open(context: Context): EvoDatabase = Room.databaseBuilder(context, EvoDatabase::class.java, "evo-reading.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 }

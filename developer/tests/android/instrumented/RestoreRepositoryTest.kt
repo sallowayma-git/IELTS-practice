@@ -27,7 +27,7 @@ class RestoreRepositoryTest {
         assertEquals(expected.localState(), result)
         assertEquals(2, database.annotationDao().backupVersions().size)
         assertEquals(theme, app.preferences.theme.first())
-        assertEquals(2, database.openHelper.readableDatabase.version)
+        assertEquals(3, database.openHelper.readableDatabase.version)
         assertEquals(result, repository.replace(expected, result.fingerprint))
     }
     @Test fun emptyBackupClearsEveryLearningTableAndPersistsAfterReopen() = runBlocking {
@@ -38,7 +38,7 @@ class RestoreRepositoryTest {
         try {
             seedBackupFixture(database)
             val repository = RoomBackupRestoreRepository(database)
-            repository.replace(BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList()), repository.current().fingerprint)
+            repository.replace(BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()), repository.current().fingerprint)
             database.close()
             database = Room.databaseBuilder(app, EvoDatabase::class.java, name).build()
             assertEquals(BackupCounts(0, 0, 0, 0), RoomBackupRestoreRepository(database).current().counts)
@@ -75,7 +75,7 @@ class RestoreRepositoryTest {
         val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
         val active = launch { database.operations.write { entered.complete(Unit); release.await() } }
         entered.await()
-        val empty = BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList())
+        val empty = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList())
         val replacement = async(start = CoroutineStart.UNDISPATCHED) { repository.replace(empty, before.fingerprint) }
         assertEquals(before, repository.current())
         release.complete(Unit)

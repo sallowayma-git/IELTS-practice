@@ -16,6 +16,37 @@ class ConversionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.pack = converter.build_pack()
 
+    def test_fixed_sets_have_independent_source_answers_and_complete_positions(self):
+        catalog = converter.build_sets(self.pack)
+        expected = [
+            ["p1-high-01", "p2-high-09", "p3-high-229"],
+            ["p1-high-24", "p2-high-235", "p3-low-44"],
+            ["p1-medium-20", "p2-low-06", "p3-high-15"],
+            ["p1-medium-33", "p2-high-14", "p3-low-07"],
+        ]
+        self.assertEqual(expected, [s["assetIds"] for s in catalog["sets"]])
+        fixture = json.loads((converter.HERE / "fixtures/set-scoring-cases.json").read_text(encoding="utf-8"))
+        self.assertEqual(converter.COMMIT, fixture["sourceCommit"])
+        self.assertEqual([s["id"] for s in catalog["sets"]], [s["id"] for s in fixture["sets"]])
+        for entry, ids in zip(fixture["sets"], expected):
+            self.assertEqual(set(ids), set(entry["answers"]))
+            self.assertEqual(40, entry["correct"])
+            for asset_id in ids:
+                raw = json.loads((converter.HERE / "upstream" / f"{asset_id}.json").read_text(encoding="utf-8"))
+                self.assertEqual({qid: [value[0] if isinstance(value, list) else value] for qid, value in raw["answerKey"].items()}, entry["answers"][asset_id])
+
+    def test_sets_reject_incomplete_scoring_and_provenance(self):
+        for mutate in (
+            lambda a: a["groups"][0]["questions"][0].update(displayNumber="40"),
+            lambda a: a["source"].update(sha256="bad"),
+            lambda a: a["groups"][0]["questions"][0].update(explanation=""),
+            lambda a: a["groups"][0]["questions"].pop(),
+        ):
+            pack = copy.deepcopy(self.pack)
+            mutate(pack["assets"][0])
+            with self.assertRaises(ValueError):
+                converter.build_sets(pack)
+
     def test_exact_pack_and_option_coverage(self):
         self.assertEqual(list(converter.IDS), [a["id"] for a in self.pack["assets"]])
         self.assertEqual(12, len(self.pack["assets"]))

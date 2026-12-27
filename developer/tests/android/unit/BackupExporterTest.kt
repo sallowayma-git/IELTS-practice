@@ -43,7 +43,7 @@ class BackupExporterTest {
         try { test(FileBackupExporter(folder, destination, "app", "test", 4), destination, folder) }
         finally { folder.listFiles()?.forEach { it.delete() }; folder.delete() }
     }
-    private val empty = BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList())
+    private val empty = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList())
 
     @Test fun successRequiresCloseAndExactReadback() = exercise { exporter, destination, _ ->
         val backup = exporter.prepare(empty)
@@ -70,7 +70,7 @@ class BackupExporterTest {
         val unrelated = File(folder, "unrelated.txt").apply { writeText("retain") }
         exporter.initialize()
         assertEquals(listOf(unrelated), folder.listFiles()!!.toList())
-        val invalid = BackupSnapshotV1(listOf(BackupDraft("asset", "draft", 0, "bad", "bad", "bad")), emptyList(), emptyList(), emptyList())
+        val invalid = BackupSnapshot(listOf(BackupDraft("asset", "draft", 0, "bad", "bad", "bad")), emptyList(), emptyList(), emptyList())
         try { exporter.prepare(invalid); fail("Expected invalid snapshot") } catch (_: IllegalArgumentException) {}
         assertEquals(listOf(unrelated), folder.listFiles()!!.toList())
     }

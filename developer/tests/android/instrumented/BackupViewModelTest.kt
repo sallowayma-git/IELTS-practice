@@ -19,9 +19,9 @@ class BackupViewModelTest {
         var fail = false
         var gate: CompletableDeferred<Unit>? = null
         var discardGate: CompletableDeferred<Unit>? = null
-        override suspend fun prepare(snapshot: BackupSnapshotV1): PreparedBackup {
+        override suspend fun prepare(snapshot: BackupSnapshot): PreparedBackup {
             preparations++
-            return PreparedBackup("id-$preparations", "backup.zip", File("unused"), BackupManifestV1(exportedAt = "time",
+            return PreparedBackup("id-$preparations", "backup.zip", File("unused"), BackupManifest(exportedAt = "time",
                 applicationId = "app", versionName = "test", versionCode = 4, counts = snapshot.counts(), payloadSha256 = "hash"), "hash", 1)
         }
         override suspend fun save(backup: PreparedBackup, destination: String) {

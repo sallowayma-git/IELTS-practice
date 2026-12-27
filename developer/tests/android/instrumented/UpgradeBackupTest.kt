@@ -26,7 +26,7 @@ class UpgradeBackupTest {
 
     @Test fun replaceWithEmpty() = runBlocking {
         check(archive.isFile)
-        val empty = BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList())
+        val empty = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList())
         app.restoreRepository.replace(empty, app.restoreRepository.current().fingerprint)
         assertEquals(empty, app.backups.capture())
     }

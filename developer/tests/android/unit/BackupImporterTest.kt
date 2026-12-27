@@ -17,7 +17,7 @@ import org.junit.Test
 
 class BackupImporterTest {
     private fun text(name: String) = javaClass.classLoader!!.getResourceAsStream(name)!!.bufferedReader().use { it.readText() }
-    private fun fixture() = EvoJson.decodeFromString<BackupSnapshotV1>(text("backup-v1-learning-data.json"))
+    private fun fixture() = EvoJson.decodeFromString<BackupSnapshot>(text("backup-v1-learning-data.json"))
     private val appId = "org.ielts.evo.android.debug"
     private fun archive(payload: String = text("backup-v1-learning-data.json"),
         manifest: String = text("backup-v1-manifest.json"), payloadName: String = "learning-data.json"): ByteArray {
@@ -29,8 +29,8 @@ class BackupImporterTest {
         }
         return result.toByteArray()
     }
-    private fun manifest(snapshot: BackupSnapshotV1, payload: String = EvoJson.encodeToString(snapshot)) =
-        EvoJson.encodeToString(BackupManifestV1(exportedAt = "2026-12-23T00:02:00Z", applicationId = appId,
+    private fun manifest(snapshot: BackupSnapshot, payload: String = EvoJson.encodeToString(snapshot)) =
+        EvoJson.encodeToString(BackupManifest(exportedAt = "2026-12-23T00:02:00Z", applicationId = appId,
             versionName = "0.2.0-beta.3", versionCode = 4, counts = snapshot.counts(), payloadSha256 = BackupArchive.sha256(payload.toByteArray())))
     private fun exercise(bytes: ByteArray = archive(), test: suspend (FileBackupImporter, File) -> Unit) = runBlocking {
         val directory = Files.createTempDirectory("evo-import-test").toFile()
@@ -55,7 +55,7 @@ class BackupImporterTest {
         assertTrue(directory.listFiles()!!.isEmpty())
     }
     @Test fun emptySnapshotIsAValidExplicitReplacement() {
-        val empty = BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList())
+        val empty = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList())
         exercise(archive(EvoJson.encodeToString(empty), manifest(empty))) { importer, _ ->
             assertEquals(BackupCounts(0, 0, 0, 0), importer.prepare("empty").snapshot.counts())
         }

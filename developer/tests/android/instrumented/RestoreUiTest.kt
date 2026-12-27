@@ -19,10 +19,10 @@ import org.ielts.evo.android.domain.*
 import org.junit.*
 import org.junit.Assert.*
 
-internal fun restoreTestArchive(snapshot: BackupSnapshotV1 = backupFixture()): ByteArray {
+internal fun restoreTestArchive(snapshot: BackupSnapshot = backupFixture()): ByteArray {
     val output = ByteArrayOutputStream()
     val payload = EvoJson.encodeToString(snapshot).toByteArray()
-    val manifest = BackupManifestV1(exportedAt = "2026-12-23T00:02:00Z", applicationId = BuildConfig.APPLICATION_ID,
+    val manifest = BackupManifest(exportedAt = "2026-12-23T00:02:00Z", applicationId = BuildConfig.APPLICATION_ID,
         versionName = "0.2.0-beta.3", versionCode = 4, counts = snapshot.counts(), payloadSha256 = BackupArchive.sha256(payload))
     ZipOutputStream(output).use { zip ->
         for ((name, value) in listOf("manifest.json" to EvoJson.encodeToString(manifest).toByteArray(), "learning-data.json" to payload)) {
@@ -128,7 +128,7 @@ class RestoreUiTest {
         assertEquals(before, runBlocking { app.backups.capture() })
         action("restore-cancel"); status("取消")
         action("backup-restore"); choose()
-        compose.onNodeWithTag("restore-backup-counts").assertTextContains("1 条历史", substring = true)
+        compose.onNodeWithTag("restore-backup-counts").assertTextContains("1 条单篇历史", substring = true)
         action("restore-review-confirm"); compose.onNodeWithTag("restore-confirm").performClick(); status("已完整恢复")
         assertEquals(backupFixture(), runBlocking { app.backups.capture() })
         assertEquals("system", runBlocking { app.preferences.theme.first() })
@@ -140,7 +140,7 @@ class RestoreUiTest {
         action("backup-restore"); picker()
         selectBackupDocument(device, By.text("P3-02 test backup.zip"))
         status("未改变"); assertEquals(before, runBlocking { app.backups.capture() })
-        source(restoreTestArchive(BackupSnapshotV1(emptyList(), emptyList(), emptyList(), emptyList())))
+        source(restoreTestArchive(BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList())))
         action("backup-restore"); choose(); action("restore-review-confirm")
         compose.onNodeWithText("空备份将清空全部学习数据。").assertExists()
         compose.onNodeWithTag("restore-confirm").performClick(); status("已完整恢复")
@@ -162,5 +162,30 @@ class RestoreUiTest {
             action("restore-cancel"); status("取消")
             assertEquals(before, runBlocking { app.backups.capture() })
         } finally { device.setOrientationNatural(); device.unfreezeRotation() }
+    }
+
+    @Test fun legacyPreviewWarnsAboutClearingSetsAndOnlyConfirmationReplacesThem() {
+        app.database.clearAllTables()
+        runBlocking { seedBackupFixture(app.database, sixTableFixture()) }
+        val output = ByteArrayOutputStream()
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        ZipOutputStream(output).use { zip ->
+            for ((name, resource) in listOf("manifest.json" to "backup-v1-manifest.json", "learning-data.json" to "backup-v1-learning-data.json")) {
+                zip.putNextEntry(ZipEntry(name)); assets.open(resource).use { it.copyTo(zip) }; zip.closeEntry()
+            }
+        }
+        source(output.toByteArray())
+        action("backup-restore"); choose()
+        compose.onNodeWithText("旧格式备份不含套题记录：恢复后将清空本机套题草稿和套题历史。").assertExists()
+        compose.onNodeWithTag("restore-local-counts").assertTextContains("1 份套题草稿、1 条套题历史", substring = true)
+        compose.onNodeWithTag("restore-backup-counts").assertTextContains("0 份套题草稿、0 条套题历史", substring = true)
+        action("restore-review-confirm")
+        compose.onNodeWithText("此旧备份不含套题数据，现有套题草稿和套题历史将全部清空。").assertExists()
+        compose.onNodeWithTag("restore-confirm-cancel").performClick()
+        action("restore-cancel"); status("取消")
+        assertEquals(sixTableFixture(), runBlocking { app.backups.capture() })
+        action("backup-restore"); choose(); action("restore-review-confirm")
+        compose.onNodeWithTag("restore-confirm").performClick(); status("已完整恢复")
+        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
     }
 }

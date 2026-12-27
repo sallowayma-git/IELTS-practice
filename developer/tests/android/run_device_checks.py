@@ -327,12 +327,16 @@ def main():
             classes += ["org.ielts.evo.android.HistoryRepositoryTest", "org.ielts.evo.android.HistoryViewModelTest", "org.ielts.evo.android.HistoryUiTest"]
             classes += ["org.ielts.evo.android.BackupRepositoryTest", "org.ielts.evo.android.BackupViewModelTest", "org.ielts.evo.android.BackupUiTest"]
             classes += ["org.ielts.evo.android.RestoreRepositoryTest", "org.ielts.evo.android.RestoreViewModelTest", "org.ielts.evo.android.RestoreUiTest"]
-            classes += ["org.ielts.evo.android.MigrationCompatibilityTest"]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=65)
+            classes += ["org.ielts.evo.android.MigrationCompatibilityTest", "org.ielts.evo.android.ReadingSetRepositoryTest",
+                        "org.ielts.evo.android.ReadingSetViewModelTest", "org.ielts.evo.android.ReadingSetUiTest#wholeSetResumesAcrossPassagesAndSubmitsOneReviewableHistory"]
+            instrument("repository-and-ui", ",".join(classes), expected_tests=77)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
             instrument("persist-verify", "org.ielts.evo.android.ProcessPersistenceTest#verify")
+            instrument("set-persist-seed", "org.ielts.evo.android.ReadingSetProcessTest#seed")
+            run("set-stop-before-resume", "shell", "am", "force-stop", PACKAGE)
+            instrument("set-persist-verify", "org.ielts.evo.android.ReadingSetProcessTest#verify")
             instrument("history-persist-seed", "org.ielts.evo.android.HistoryProcessPersistenceTest#seed")
             run("history-stop-before-delete", "shell", "am", "force-stop", PACKAGE)
             instrument("history-persist-delete", "org.ielts.evo.android.HistoryProcessPersistenceTest#delete")
@@ -348,6 +352,8 @@ def main():
             instrument("history-management-layout", "org.ielts.evo.android.HistoryUiTest#historyControlsRemainUsable")
             instrument("backup-controls-layout", "org.ielts.evo.android.BackupUiTest#backupControlsRemainUsable")
             instrument("restore-controls-layout", "org.ielts.evo.android.RestoreUiTest#restoreControlsRemainUsable")
+        instrument("set-layout", "org.ielts.evo.android.ReadingSetUiTest#setControlsRemainReachableWithKeyboardRotationDarkAndConfiguredFont",
+                   extra_args=("-e", "expectedFontScale", (font if args.adaptation_profile else "2.0" if args.large_font_only else "1.0")))
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True
     except Exception:

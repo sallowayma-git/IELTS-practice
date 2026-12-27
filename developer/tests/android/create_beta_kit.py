@@ -8,7 +8,13 @@ import shutil
 
 from build_info import apk_integrity, sha256
 from backup_compatibility import EXPORT_BASELINES, RESTORE_BASELINES, TABLE_CATEGORIES
-from upgrade_support import PACKAGE, ROOM_IDENTITIES, baselines, validate_target, write_json
+from upgrade_support import PACKAGE, ROOM_IDENTITIES, baselines as all_baselines, validate_target, write_json
+
+def baselines():
+    """Keep the accepted P3 kit's seven original upgrade baselines frozen."""
+    catalog = all_baselines()
+    return dict(catalog, baselines={k: v for k, v in catalog["baselines"].items() if k != "p3-stable"})
+
 
 DEVICE_COUNTS = {
     "android-device-26-baseline/phone": 76,

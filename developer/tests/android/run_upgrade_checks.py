@@ -4,9 +4,13 @@ import argparse
 import json
 from pathlib import Path
 
-from backup_compatibility import EXPORT_BASELINES, read_export, verify_export
-from upgrade_support import (Adb, baselines, compare_snapshots, snapshot_summary, validate_baseline,
+from backup_compatibility import SET_EXPORT_BASELINES as EXPORT_BASELINES, read_export, verify_export
+from upgrade_support import (Adb, baselines, compare_snapshots as compare_database_snapshots, snapshot_summary, validate_baseline,
                              validate_target, write_json)
+
+
+def compare_snapshots(before, after):
+    return compare_database_snapshots(before, after, target_version=3)
 
 
 def execute(args):
@@ -90,7 +94,7 @@ def execute(args):
         final = adb.snapshot(args.output / "after-ui")
         # UI navigation can persist timer/position changes. History, annotations
         # and stored content must remain immutable even after the UI journey.
-        for table in ("attempts", "annotation_versions", "annotations"):
+        for table in ("attempts", "annotation_versions", "annotations", "set_drafts", "set_attempts"):
             if final["tables"][table] != report_snapshot_table(before, table, final):
                 raise ValueError("UI reopening changed immutable upgrade evidence: " + table)
         report["after_ui"] = snapshot_summary(final)

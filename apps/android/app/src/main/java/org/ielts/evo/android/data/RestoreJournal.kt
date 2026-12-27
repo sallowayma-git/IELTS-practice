@@ -11,7 +11,7 @@ import kotlinx.serialization.encodeToString
 import org.ielts.evo.android.domain.*
 
 @Serializable
-data class RestoreOperationRecord(val id: String, val before: String, val after: String? = null)
+data class RestoreOperationRecord(val id: String, val before: String, val after: String? = null, val fingerprintVersion: Int = 1)
 
 interface RestoreJournal {
     suspend fun read(): RestoreOperationRecord?
@@ -25,6 +25,7 @@ class FileRestoreJournal(private val file: File) : RestoreJournal {
         if (!file.exists()) null else {
             check(file.length() <= 4096)
             EvoJson.decodeFromString<RestoreOperationRecord>(file.readText()).also {
+                require(it.fingerprintVersion in 1..2)
                 require(it.id.isNotBlank() && listOfNotNull(it.before, it.after).all { value -> value.matches(Regex("[0-9a-f]{64}")) })
             }
         }

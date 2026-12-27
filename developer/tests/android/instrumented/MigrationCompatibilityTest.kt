@@ -19,17 +19,45 @@ class MigrationCompatibilityTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     @get:Rule val migration = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), EvoDatabase::class.java)
     private fun open(name: String) = Room.databaseBuilder(context, EvoDatabase::class.java, name)
-        .addMigrations(EvoDatabase.MIGRATION_1_2).build()
+        .addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3).build()
+
+    @Test fun versionTwoEmptyAndPopulatedMigrationPreservesEveryColumnAndRawJson() = runBlocking {
+        for (populated in listOf(false, true)) {
+            val name = "v2-migration-${UUID.randomUUID()}.db"
+            val expected = if (populated) backupFixture() else BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList())
+            try {
+                migration.createDatabase(name, 2).apply {
+                    expected.drafts.forEach { execSQL("INSERT INTO drafts VALUES (?, ?, ?, ?, ?, ?)",
+                        arrayOf<Any>(it.assetId, it.draftId, it.revision, it.updatedAt, it.draftJson, it.assetJson)) }
+                    expected.attempts.forEach { execSQL("INSERT INTO attempts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        arrayOf<Any>(it.id, it.assetId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
+                    expected.annotationVersions.forEach { execSQL("INSERT INTO annotation_versions VALUES (?, ?, ?, ?, ?)",
+                        arrayOf<Any>(it.id, it.assetId, it.title, it.createdAt, it.assetJson)) }
+                    expected.annotations.forEach { execSQL("INSERT INTO annotations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        arrayOf<Any>(it.id, it.versionId, it.blockIndex, it.start, it.end, it.quote, it.note, it.createdAt, it.updatedAt, it.revision)) }
+                    close()
+                }
+                migration.runMigrationsAndValidate(name, 3, true, EvoDatabase.MIGRATION_2_3).close()
+                repeat(2) {
+                    val db = open(name)
+                    try {
+                        assertEquals(3, db.openHelper.readableDatabase.version)
+                        assertEquals(expected, RoomBackupRepository(db).capture())
+                    } finally { db.close() }
+                }
+            } finally { context.deleteDatabase(name) }
+        }
+    }
 
     @Test fun emptyVersionOneMigratesAndRemainsEmptyAfterReopen() = runBlocking {
         val name = "empty-migration-${UUID.randomUUID()}.db"
         try {
             migration.createDatabase(name, 1).close()
-            migration.runMigrationsAndValidate(name, 2, true, EvoDatabase.MIGRATION_1_2).close()
+            migration.runMigrationsAndValidate(name, 3, true, EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3).close()
             repeat(2) {
                 val database = open(name)
                 try {
-                    assertEquals(2, database.openHelper.readableDatabase.version)
+                    assertEquals(3, database.openHelper.readableDatabase.version)
                     assertEquals(BackupCounts(0, 0, 0, 0), RoomBackupRepository(database).capture().counts())
                 } finally { database.close() }
             }
@@ -61,7 +89,7 @@ class MigrationCompatibilityTest {
                     arrayOf(it.id, it.assetId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
                 close()
             }
-            migration.runMigrationsAndValidate(name, 2, true, EvoDatabase.MIGRATION_1_2).close()
+            migration.runMigrationsAndValidate(name, 3, true, EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3).close()
             repeat(2) { pass ->
                 val database = open(name)
                 try {

@@ -60,7 +60,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                         Screen.LIBRARY -> LibraryScreen(state, model)
                         Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model, annotations) }
                         Screen.HISTORY -> HistoryScreen(state, model)
-                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations) }
+                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview) }
                         Screen.SETTINGS -> SettingsScreen(state, model, backups, restores)
                     }
                 }
