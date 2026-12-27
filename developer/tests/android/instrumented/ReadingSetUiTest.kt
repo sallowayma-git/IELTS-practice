@@ -41,7 +41,7 @@ class ReadingSetUiTest {
         compose.waitUntil(10_000) { exists("set-passage-1") }
     }
     private fun questions() {
-        if (exists("pane-questions")) compose.onNodeWithTag("pane-questions").performScrollTo().performClick()
+        if (exists("pane-questions")) compose.onNodeWithTag("pane-questions").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { exists("question-list") }
     }
     private fun passage(index: Int, id: String) {
