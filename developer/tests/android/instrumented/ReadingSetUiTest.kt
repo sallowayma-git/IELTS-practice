@@ -121,11 +121,18 @@ class ReadingSetUiTest {
         expectedFont?.let { assertEquals(it, app.resources.configuration.fontScale, .02f) }
         runBlocking { app.preferences.setTheme("dark") }
         open(); passage(2, "p2-high-235"); questions()
-        for (landscape in listOf(false, true)) {
-            if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
-            compose.waitUntil(15_000) { compose.activity.resources.configuration.orientation ==
-                if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT }
-            answerText(if (landscape) "landscape retained" else "portrait retained")
+        val orientations = mutableSetOf<Int>()
+        var lastAnswer = ""
+        for (rotation in listOf(android.view.Surface.ROTATION_0, android.view.Surface.ROTATION_90)) {
+            if (rotation == android.view.Surface.ROTATION_0) device.setOrientationNatural() else device.setOrientationLeft()
+            compose.waitUntil(15_000) { device.displayRotation == rotation }
+            // The retained wide-window profile has a landscape natural display.
+            val landscape = device.displayWidth > device.displayHeight
+            val expected = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+            compose.waitUntil(15_000) { compose.activity.resources.configuration.orientation == expected }
+            orientations += expected
+            lastAnswer = if (landscape) "landscape retained" else "portrait retained"
+            answerText(lastAnswer)
             screenshot(if (landscape) "landscape-keyboard" else "portrait-keyboard")
             compose.onNodeWithTag("answer-q1").performImeAction()
             compose.onNodeWithTag("submit-practice").performScrollTo().assertIsDisplayed().performClick()
@@ -133,8 +140,9 @@ class ReadingSetUiTest {
             compose.onNodeWithText("继续作答").performClick()
             passage(3, "p3-low-44"); passage(2, "p2-high-235"); questions()
         }
+        assertEquals(setOf(Configuration.ORIENTATION_PORTRAIT, Configuration.ORIENTATION_LANDSCAPE), orientations)
         compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag("answer-q1"))
-        compose.onNodeWithTag("answer-q1").assertTextContains("landscape retained")
+        compose.onNodeWithTag("answer-q1").assertTextContains(lastAnswer)
         runBlocking { app.preferences.setTheme("light") }
     }
 }
