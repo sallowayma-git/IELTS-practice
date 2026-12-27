@@ -41,7 +41,7 @@ class ReadingSetUiTest {
         compose.waitUntil(10_000) { exists("set-passage-1") }
     }
     private fun questions() {
-        if (exists("pane-questions")) compose.onNodeWithTag("pane-questions").performClick()
+        if (exists("pane-questions")) compose.onNodeWithTag("pane-questions").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("question-list") }
     }
     private fun passage(index: Int, id: String) {
@@ -59,6 +59,8 @@ class ReadingSetUiTest {
         field.assertIsDisplayed().assertTextContains(value)
     }
     private fun screenshot(name: String) {
+        compose.waitForIdle()
+        android.os.SystemClock.sleep(500)
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(folder, "reading-set-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
