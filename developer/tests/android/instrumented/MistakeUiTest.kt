@@ -145,6 +145,8 @@ class MistakeUiTest {
             compose.onNodeWithTag("mistake-submit").performScrollTo().assertIsDisplayed().assertHasClickAction().performClick()
             compose.onNodeWithTag("mistake-submit-confirm").assertIsDisplayed()
             compose.onNodeWithText("继续检查").performClick()
+            // Reopen the current question from a retained passage pane on the next rotation.
+            if (exists("mistake-pane-passage")) compose.onNodeWithTag("mistake-pane-passage").performScrollTo().performClick()
         }
         assertEquals(setOf(Configuration.ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_PORTRAIT), orientations)
         runBlocking { app.preferences.setTheme("light") }

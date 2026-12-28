@@ -76,7 +76,9 @@ class MistakeReviewViewModel(private val repository: MistakeReviewRepository,
     override fun answer(questionId: String, value: String) = edit { it.copy(answers = it.answers + (questionId to listOf(value)), currentQuestionId = questionId) }
     override fun mark(questionId: String) = edit { it.copy(marked = if (questionId in it.marked) it.marked - questionId else it.marked + questionId) }
     override fun focusQuestion(questionId: String) {
-        if (state.value.draft?.practice?.currentQuestionId != questionId) edit { it.copy(currentQuestionId = questionId, pane = "questions") }
+        val draft = state.value.draft?.practice ?: return
+        if (draft.currentQuestionId != questionId || draft.pane != "questions")
+            edit { it.copy(currentQuestionId = questionId, pane = "questions") }
     }
     override fun selectMany(group: QuestionGroup, value: String) {
         val draft = state.value.draft?.practice ?: return

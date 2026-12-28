@@ -54,6 +54,9 @@ class MistakeViewModelTest {
     @Test fun clockExcludesBackgroundPauseAndTimeAwayAndKeepsPositions() = exercise { model, repo, _, elapse ->
         elapse(2000); model.answer(repo.entry.group(repo.collected.source).questions.first().id, "retained")
         model.scroll("passage", 2, 15); model.scroll("questions", 1, 9); runCurrent()
+        model.pane("passage"); runCurrent()
+        model.focusQuestion(repo.draft!!.practice.currentQuestionId); runCurrent()
+        assertEquals("questions", repo.draft!!.practice.pane)
         model.pause(); elapse(8000); model.foreground(false); runCurrent()
         assertEquals(2000L, repo.draft!!.practice.durationMs)
         model.foreground(true); model.pause(); elapse(3000); model.back {}; runCurrent()
