@@ -226,7 +226,7 @@ private fun QuestionPane(asset: ReadingAsset, draft: Draft, busy: Boolean, list:
 }
 
 @Composable
-private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: EvoViewModel) {
+private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: QuestionActions) {
     TextButton(onClick = { model.mark(question.id) }, enabled = !busy,
         modifier = Modifier.testTag("mark-${question.id}").semantics { contentDescription = "标记第 ${question.displayNumber} 题" }) {
         Text(if (question.id in draft.marked) "已标记" else "待检查")
@@ -235,7 +235,7 @@ private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: E
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel, viewportHeight: Int) {
+internal fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: QuestionActions, viewportHeight: Int) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishInput() { focus.clearFocus(); keyboard?.hide() }
@@ -309,7 +309,7 @@ private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft,
 }
 
 @Composable
-private fun SharedChoiceCard(group: QuestionGroup, draft: Draft, busy: Boolean, model: EvoViewModel) {
+internal fun SharedChoiceCard(group: QuestionGroup, draft: Draft, busy: Boolean, model: QuestionActions) {
     val selected = group.questions.flatMap { draft.answers[it.id].orEmpty() }.filter(String::isNotBlank).toSet()
     OutlinedCard(Modifier.fillMaxWidth().testTag("shared-${group.id}"), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

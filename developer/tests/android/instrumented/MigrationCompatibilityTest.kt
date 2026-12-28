@@ -19,7 +19,7 @@ class MigrationCompatibilityTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     @get:Rule val migration = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), EvoDatabase::class.java)
     private fun open(name: String) = Room.databaseBuilder(context, EvoDatabase::class.java, name)
-        .addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3).build()
+        .addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).build()
 
     @Test fun versionTwoEmptyAndPopulatedMigrationPreservesEveryColumnAndRawJson() = runBlocking {
         for (populated in listOf(false, true)) {
@@ -37,12 +37,12 @@ class MigrationCompatibilityTest {
                         arrayOf<Any>(it.id, it.versionId, it.blockIndex, it.start, it.end, it.quote, it.note, it.createdAt, it.updatedAt, it.revision)) }
                     close()
                 }
-                migration.runMigrationsAndValidate(name, 3, true, EvoDatabase.MIGRATION_2_3).close()
+                migration.runMigrationsAndValidate(name, 4, true, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).close()
                 repeat(2) {
                     val db = open(name)
                     try {
-                        assertEquals(3, db.openHelper.readableDatabase.version)
-                        assertEquals(expected, RoomBackupRepository(db).capture())
+                        assertEquals(4, db.openHelper.readableDatabase.version)
+                        assertEquals(expected.backfillMistakes(), RoomBackupRepository(db).capture())
                     } finally { db.close() }
                 }
             } finally { context.deleteDatabase(name) }
@@ -53,11 +53,11 @@ class MigrationCompatibilityTest {
         val name = "empty-migration-${UUID.randomUUID()}.db"
         try {
             migration.createDatabase(name, 1).close()
-            migration.runMigrationsAndValidate(name, 3, true, EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3).close()
+            migration.runMigrationsAndValidate(name, 4, true, EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).close()
             repeat(2) {
                 val database = open(name)
                 try {
-                    assertEquals(3, database.openHelper.readableDatabase.version)
+                    assertEquals(4, database.openHelper.readableDatabase.version)
                     assertEquals(BackupCounts(0, 0, 0, 0), RoomBackupRepository(database).capture().counts())
                 } finally { database.close() }
             }
@@ -89,7 +89,7 @@ class MigrationCompatibilityTest {
                     arrayOf(it.id, it.assetId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
                 close()
             }
-            migration.runMigrationsAndValidate(name, 3, true, EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3).close()
+            migration.runMigrationsAndValidate(name, 4, true, EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).close()
             repeat(2) { pass ->
                 val database = open(name)
                 try {

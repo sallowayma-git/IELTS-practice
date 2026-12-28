@@ -63,7 +63,7 @@ def apk_integrity(apk, assets=None):
         raise ValueError("Packaged assets differ from application assets or contain unexpected fixtures")
     return {"reading_pack_sha256": hashlib.sha256(actual["assets/reading/pack.json"]).hexdigest(),
             "reading_sets_sha256": hashlib.sha256(actual["assets/reading/sets.json"]).hexdigest(),
-            "room_version": 3, "backup_format_version": 2, "application_assets": sorted(actual)}
+            "room_version": 4, "backup_format_version": 3, "application_assets": sorted(actual)}
 
 
 def main():

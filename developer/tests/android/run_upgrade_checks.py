@@ -4,13 +4,13 @@ import argparse
 import json
 from pathlib import Path
 
-from backup_compatibility import SET_EXPORT_BASELINES as EXPORT_BASELINES, read_export, verify_export
+from backup_compatibility import MISTAKE_EXPORT_BASELINES as EXPORT_BASELINES, read_export, verify_export
 from upgrade_support import (Adb, baselines, compare_snapshots as compare_database_snapshots, snapshot_summary, validate_baseline,
                              validate_target, write_json)
 
 
 def compare_snapshots(before, after):
-    return compare_database_snapshots(before, after, target_version=3)
+    return compare_database_snapshots(before, after, target_version=4)
 
 
 def execute(args):
@@ -45,7 +45,8 @@ def execute(args):
             # app. Reset only that disposable app before the independent upgrade
             # seed; the separate DocumentsProvider package retains the exported ZIP.
             adb.run("reset-original-export-fixture", "shell", "pm", "clear", "org.ielts.evo.android.debug")
-        adb.instrument("seed-in-original-app", "org.ielts.evo.android.ProcessPersistenceTest#seed", args.baseline)
+        seed = "ReadingSetProcessTest" if args.baseline == "p4-beta1" else "ProcessPersistenceTest"
+        adb.instrument("seed-in-original-app", f"org.ielts.evo.android.{seed}#seed", args.baseline)
         adb.stop()
         before = adb.snapshot(args.output / "before")
         if before["room_version"] != spec["room_version"]:
@@ -55,11 +56,13 @@ def execute(args):
             raise ValueError("Baseline must contain the original seeded draft and attempt")
         if spec["room_version"] == 2 and (counts.get("annotations") != 2 or counts.get("annotation_versions") != 2):
             raise ValueError("Schema-2 baseline must contain both seeded versioned annotations")
+        if spec["room_version"] == 3 and (counts.get("set_drafts") != 1 or counts.get("set_attempts") != 1):
+            raise ValueError("Schema-3 baseline must contain both original set categories")
         report["before"] = snapshot_summary(before)
         adb.run("upgrade-app", "install", "-r", "-t", args.apk.resolve(), timeout=120)
         adb.run("upgrade-tests", "install", "-r", "-t", args.test_apk.resolve(), timeout=120)
         report["installed_target"] = adb.installed(metadata["apk_sha256"])
-        method = "org.ielts.evo.android.UpgradeVerificationTest#persistedRecordsRemainReadable"
+        method = "org.ielts.evo.android.UpgradeVerificationTest#" + ("wholeSetRecordsRemainReadable" if args.baseline == "p4-beta1" else "persistedRecordsRemainReadable")
         adb.instrument("verify-repositories", method, args.baseline)
         adb.stop()
         upgraded = adb.snapshot(args.output / "after")
@@ -88,14 +91,15 @@ def execute(args):
         adb.instrument("restart-upgraded-restore", method, args.baseline)
         adb.stop()
         report["roundtrip_restart"] = compare_snapshots(upgraded, adb.snapshot(args.output / "roundtrip-restart"))
-        adb.instrument("reopen-in-ui", "org.ielts.evo.android.UpgradeUiTest#reopenPreservedDraftHistoryAndAnnotations", args.baseline)
+        ui_method = "MistakeUpgradeUiTest#reopenOriginalSetHistoryAndBackfilledMistakes" if args.baseline == "p4-beta1" else "UpgradeUiTest#reopenPreservedDraftHistoryAndAnnotations"
+        adb.instrument("reopen-in-ui", "org.ielts.evo.android." + ui_method, args.baseline)
         adb.run("screenshots", "pull", "/sdcard/Android/data/org.ielts.evo.android.debug/files/screenshots", args.output, timeout=60)
         adb.stop()
         final = adb.snapshot(args.output / "after-ui")
         # UI navigation can persist timer/position changes. History, annotations
         # and stored content must remain immutable even after the UI journey.
-        for table in ("attempts", "annotation_versions", "annotations", "set_drafts", "set_attempts"):
-            if final["tables"][table] != report_snapshot_table(before, table, final):
+        for table in ("attempts", "annotation_versions", "annotations", "set_drafts", "set_attempts", "mistake_sources", "mistakes", "review_drafts", "review_attempts"):
+            if final["tables"][table] != upgraded["tables"][table]:
                 raise ValueError("UI reopening changed immutable upgrade evidence: " + table)
         report["after_ui"] = snapshot_summary(final)
         if args.baseline in EXPORT_BASELINES:

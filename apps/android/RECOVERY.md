@@ -1,5 +1,9 @@
 # Back up and recover learning data — internal stable 0.2.0
 
+For the P4-02 mistake-review candidate, use the separate
+[ten-category recovery guide](MISTAKE_RECOVERY.md). The procedures and accepted
+artifact below remain specific to internal stable 0.2.0.
+
 This guide applies to **0.2.0 (version code 7)**, package
 `org.ielts.evo.android.debug`, with the authorized preview signature. It covers
 saved drafts, practice history, annotations and their retained article versions.

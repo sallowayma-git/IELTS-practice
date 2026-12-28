@@ -82,6 +82,7 @@ class RoomReadingSetRepository(private val database: EvoDatabase,
         val attempt = ReadingSetScorer.score(snapshot, draft, Instant.now().toString())
         dao.insertAttempt(SetAttemptEntity(attempt.id, draft.setId, snapshot.definition.title, attempt.submittedAt,
             attempt.correct, attempt.total, draft.durationMs, EvoJson.encodeToString(attempt)))
+        collectSubmittedMistakes(database, "set", EvoJson.encodeToString(attempt))
         dao.removeDraft(draft.id)
         attempt
     } }

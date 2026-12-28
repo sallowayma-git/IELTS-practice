@@ -47,10 +47,12 @@ class BackupImporterTest {
 
     @Test fun acceptedV1FixturePreservesEveryRawColumnAndIndependentFingerprint() = exercise { importer, directory ->
         val backup = importer.prepare("source")
-        assertEquals(fixture(), backup.snapshot)
+        assertEquals(fixture().backfillMistakes(), backup.snapshot)
         assertEquals("0.2.0-beta.3", backup.manifest.versionName)
         assertEquals(4, backup.manifest.versionCode)
-        assertEquals(fixture().fingerprint(), backup.snapshot.fingerprint())
+        assertEquals(fixture().backfillMistakes().fingerprint(), backup.snapshot.fingerprint())
+        assertEquals(fixture().counts(), backup.manifest.counts)
+        assertEquals(0, backup.snapshot.counts().mistakes) // The original v1 fixture is fully correct.
         importer.verify(backup); importer.discard(backup)
         assertTrue(directory.listFiles()!!.isEmpty())
     }
@@ -87,7 +89,7 @@ class BackupImporterTest {
     @Test fun actualManifestAndDecompressedPayloadLimitsAreEnforced() {
         val original = text("backup-v1-manifest.json")
         exercise(archive(manifest = original.padEnd(FileBackupImporter.MAX_MANIFEST_BYTES.toInt(), ' '))) { importer, _ ->
-            assertEquals(fixture(), importer.prepare("exact-manifest-limit").snapshot)
+            assertEquals(fixture().backfillMistakes(), importer.prepare("exact-manifest-limit").snapshot)
         }
         exercise(archive(manifest = " ".repeat(FileBackupImporter.MAX_MANIFEST_BYTES.toInt() + 1))) { importer, _ ->
             rejected { importer.prepare("large-manifest") }

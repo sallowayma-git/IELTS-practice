@@ -86,12 +86,14 @@ interface ReadingDao {
 }
 
 @Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class,
-    SetDraftEntity::class, SetAttemptEntity::class], version = 3, exportSchema = true)
+    SetDraftEntity::class, SetAttemptEntity::class, MistakeSourceEntity::class, MistakeEntity::class,
+    ReviewDraftEntity::class, ReviewAttemptEntity::class], version = 4, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
     val operations = LearningDataCoordinator()
     abstract fun readingDao(): ReadingDao
     abstract fun annotationDao(): AnnotationDao
     abstract fun readingSetDao(): ReadingSetDao
+    abstract fun mistakeReviewDao(): MistakeReviewDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -112,8 +114,12 @@ abstract class EvoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) = MistakeSchema.migrate(db)
+        }
+
         fun open(context: Context): EvoDatabase = Room.databaseBuilder(context, EvoDatabase::class.java, "evo-reading.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 }

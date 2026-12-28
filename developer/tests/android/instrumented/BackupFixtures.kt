@@ -17,6 +17,10 @@ internal suspend fun seedBackupFixture(database: EvoDatabase, data: BackupSnapsh
         data.annotations.forEach { database.annotationDao().insert(AnnotationEntity(it.id, it.versionId, it.blockIndex, it.start, it.end, it.quote, it.note, it.createdAt, it.updatedAt, it.revision)) }
         data.setDrafts.forEach { database.readingSetDao().insertDraft(SetDraftEntity(it.setId, it.draftId, it.revision, it.updatedAt, it.draftJson, it.snapshotJson)) }
         data.setAttempts.forEach { database.readingSetDao().insertAttempt(SetAttemptEntity(it.id, it.setId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
+        data.mistakeSources.forEach { database.mistakeReviewDao().insertSource(MistakeSourceEntity(it.id, it.snapshotJson)) }
+        data.mistakes.forEach { database.mistakeReviewDao().insertEntry(MistakeEntity(it.id, it.sourceId, it.entryJson)) }
+        data.reviewDrafts.forEach { database.mistakeReviewDao().insertDraft(ReviewDraftEntity(it.mistakeId, it.draftId, it.revision, it.updatedAt, it.draftJson)) }
+        data.reviewAttempts.forEach { database.mistakeReviewDao().insertAttempt(ReviewAttemptEntity(it.id, it.mistakeId, it.sequence, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
     }
 }
 
@@ -39,4 +43,38 @@ internal fun sixTableFixture(): BackupSnapshot {
         setAttempts = listOf(BackupSetAttempt(attempt.id, attempt.draft.setId, attemptContent.definition.title, attempt.submittedAt,
             attempt.correct, attempt.total, attempt.draft.durationMs, "\n" + EvoJson.encodeToString(attempt) + " ")),
     )
+}
+
+/** All ten categories, including an independent source whose original history was removed. */
+internal fun tenTableFixture(): BackupSnapshot {
+    val base = sixTableFixture().backfillMistakes()
+    val entry = EvoJson.decodeFromString<MistakeEntry>(base.mistakes.first().entryJson)
+    val source = EvoJson.decodeFromString<MistakeSourceSnapshot>(base.mistakeSources.single { it.id == entry.sourceId }.snapshotJson)
+    val group = entry.group(source)
+    fun draft(id: String) = MistakeReviewDraft(id, entry.id, Draft(id, entry.assetId, "2026-12-28T00:00:00Z",
+        answers = group.questions.associate { it.id to it.correctAnswers.take(1) }, currentQuestionId = group.questions.first().id,
+        pane = "questions", passageOffset = 23, questionOffset = 19, manuallyPaused = true, durationMs = 54321, revision = 7))
+    val completed = draft("fixture-review-completed")
+    val attempt = MistakeReviewAttempt(completed.id, entry.id, 1, "2026-12-28T00:01:00Z", completed,
+        ReadingScorer.score(entry.practiceAsset(source), completed.practice.answers))
+    val pending = draft("fixture-review-pending")
+    // Keep the other history category populated and retain this source independently.
+    val value = base.copy(
+        attempts = base.attempts.filterNot { source.kind == "passage" && it.id == source.attemptId },
+        setAttempts = base.setAttempts.filterNot { source.kind == "set" && it.id == source.attemptId },
+        reviewDrafts = listOf(BackupReviewDraft(entry.id, pending.id, pending.practice.revision, pending.practice.startedAt, "\n" + EvoJson.encodeToString(pending))),
+        reviewAttempts = listOf(BackupReviewAttempt(attempt.id, entry.id, 1, attempt.submittedAt, attempt.score.correct, attempt.score.total,
+            attempt.draft.practice.durationMs, " " + EvoJson.encodeToString(attempt))),
+    )
+    // An unrelated original history keeps all ten categories nonempty without collecting another source.
+    val withPassage = if (value.attempts.isEmpty()) value.copy(attempts = base.attempts.map { row ->
+        val old = EvoJson.decodeFromString<Attempt>(row.attemptJson)
+        val changed = old.copy(id = "fixture-unrelated-history", draft = old.draft.copy(id = "fixture-unrelated-history"))
+        row.copy(id = changed.id, attemptJson = EvoJson.encodeToString(changed))
+    }) else value
+    return (if (withPassage.setAttempts.isEmpty()) withPassage.copy(setAttempts = base.setAttempts.map { row ->
+        val old = EvoJson.decodeFromString<SetAttempt>(row.attemptJson)
+        val changed = old.copy(id = "fixture-unrelated-set-history", draft = old.draft.copy(id = "fixture-unrelated-set-history"))
+        row.copy(id = changed.id, attemptJson = EvoJson.encodeToString(changed))
+    }) else withPassage).canonical().also { it.validate() }
 }

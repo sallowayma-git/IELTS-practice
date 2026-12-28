@@ -29,7 +29,19 @@ data class BackupAnnotation(val id: String, val versionId: String, val blockInde
 
 @Serializable
 data class BackupCounts(val drafts: Int, val attempts: Int, val annotationVersions: Int, val annotations: Int,
-    val setDrafts: Int = 0, val setAttempts: Int = 0)
+    val setDrafts: Int = 0, val setAttempts: Int = 0, val mistakeSources: Int = 0, val mistakes: Int = 0,
+    val reviewDrafts: Int = 0, val reviewAttempts: Int = 0)
+
+@Serializable
+data class BackupMistakeSource(val id: String, val snapshotJson: String)
+@Serializable
+data class BackupMistake(val id: String, val sourceId: String, val entryJson: String)
+@Serializable
+data class BackupReviewDraft(val mistakeId: String, val draftId: String, val revision: Long,
+    val updatedAt: String, val draftJson: String)
+@Serializable
+data class BackupReviewAttempt(val id: String, val mistakeId: String, val sequence: Long,
+    val submittedAt: String, val correct: Double, val total: Double, val durationMs: Long, val attemptJson: String)
 
 @Serializable
 data class BackupSetDraft(val setId: String, val draftId: String, val revision: Long,
@@ -45,12 +57,30 @@ data class LegacyBackupSnapshot(val drafts: List<BackupDraft>, val attempts: Lis
     val annotationVersions: List<BackupAnnotationVersion>, val annotations: List<BackupAnnotation>)
 
 @Serializable
+data class BackupV2Snapshot(val drafts: List<BackupDraft>, val attempts: List<BackupAttempt>,
+    val annotationVersions: List<BackupAnnotationVersion>, val annotations: List<BackupAnnotation>,
+    val setDrafts: List<BackupSetDraft>, val setAttempts: List<BackupSetAttempt>)
+
+@Serializable
 data class BackupSnapshot(
     val drafts: List<BackupDraft>, val attempts: List<BackupAttempt>,
     val annotationVersions: List<BackupAnnotationVersion>, val annotations: List<BackupAnnotation>,
     val setDrafts: List<BackupSetDraft> = emptyList(), val setAttempts: List<BackupSetAttempt> = emptyList(),
+    val mistakeSources: List<BackupMistakeSource> = emptyList(), val mistakes: List<BackupMistake> = emptyList(),
+    val reviewDrafts: List<BackupReviewDraft> = emptyList(), val reviewAttempts: List<BackupReviewAttempt> = emptyList(),
 ) {
-    fun counts() = BackupCounts(drafts.size, attempts.size, annotationVersions.size, annotations.size, setDrafts.size, setAttempts.size)
+    fun counts() = BackupCounts(drafts.size, attempts.size, annotationVersions.size, annotations.size, setDrafts.size, setAttempts.size,
+        mistakeSources.size, mistakes.size, reviewDrafts.size, reviewAttempts.size)
+
+    /** Only used for old archives and legacy journal comparison, never on ordinary startup. */
+    fun backfillMistakes(): BackupSnapshot {
+        require(mistakeSources.isEmpty() && mistakes.isEmpty() && reviewDrafts.isEmpty() && reviewAttempts.isEmpty())
+        val collected = attempts.map { collectMistakes("passage", it.attemptJson) } +
+            setAttempts.map { collectMistakes("set", it.attemptJson) }
+        return copy(mistakeSources = collected.filter { it.entries.isNotEmpty() }.map {
+            BackupMistakeSource(it.source.id, EvoJson.encodeToString(it.source)) },
+            mistakes = collected.flatMap { it.entries }.map { BackupMistake(it.id, it.sourceId, EvoJson.encodeToString(it)) }).canonical()
+    }
 
     /** Validate frozen data, never regrade or rewrite an original JSON snapshot. */
     fun validate() {
@@ -112,14 +142,45 @@ data class BackupSnapshot(
             require(row.submittedAt == value.submittedAt && row.durationMs == value.draft.durationMs)
             require(row.correct == value.correct && row.total == value.total)
         }
+        unique(mistakeSources.map { it.id }); unique(mistakes.map { it.id })
+        unique(reviewDrafts.map { it.mistakeId }); unique(reviewDrafts.map { it.draftId }); unique(reviewAttempts.map { it.id })
+        val sources = mistakeSources.associate { row ->
+            val value = EvoJson.decodeFromString<MistakeSourceSnapshot>(row.snapshotJson)
+            value.validate(); require(row.id == value.id)
+            row.id to value
+        }
+        val expectedEntries = sources.values.flatMap { collectMistakes(it.kind, it.attemptJson).entries }.associateBy { it.id }
+        val entries = mistakes.associate { row ->
+            val value = EvoJson.decodeFromString<MistakeEntry>(row.entryJson)
+            require(row.id == value.id && row.sourceId == value.sourceId && value == expectedEntries[row.id])
+            row.id to value
+        }
+        require(sources.keys == entries.values.map { it.sourceId }.toSet())
+        require(reviewDrafts.none { row -> reviewAttempts.any { it.id == row.draftId } })
+        reviewDrafts.forEach { row ->
+            val value = EvoJson.decodeFromString<MistakeReviewDraft>(row.draftJson)
+            val entry = requireNotNull(entries[row.mistakeId])
+            value.validate(entry, sources.getValue(entry.sourceId)); Instant.parse(row.updatedAt)
+            require(row.mistakeId == value.mistakeId && row.draftId == value.id && row.revision == value.practice.revision)
+        }
+        reviewAttempts.forEach { row ->
+            val value = EvoJson.decodeFromString<MistakeReviewAttempt>(row.attemptJson)
+            val entry = requireNotNull(entries[row.mistakeId])
+            value.validate(entry, sources.getValue(entry.sourceId))
+            require(row.id == value.id && row.mistakeId == value.mistakeId && row.sequence == value.sequence)
+            require(row.submittedAt == value.submittedAt && row.correct == value.score.correct && row.total == value.score.total && row.durationMs == value.draft.practice.durationMs)
+        }
+        reviewAttempts.groupBy { it.mistakeId }.values.forEach { rows ->
+            require(rows.map { it.sequence }.sorted() == (1L..rows.size.toLong()).toList())
+        }
     }
 }
 
 @Serializable
 data class BackupManifest(
-    val format: String = "evo-learning-backup", val formatVersion: Int = 2,
+    val format: String = "evo-learning-backup", val formatVersion: Int = 3,
     val exportedAt: String, val applicationId: String, val versionName: String,
-    val versionCode: Int, val databaseVersion: Int = 3,
+    val versionCode: Int, val databaseVersion: Int = 4,
     val counts: BackupCounts, val payloadSha256: String,
 )
 
@@ -150,7 +211,7 @@ object BackupArchive {
         val names = zip.entries().asSequence().map { it.name }.toList()
         require(names.size == 2 && names.toSet() == setOf("manifest.json", "learning-data.json"))
         val manifest = zip.getInputStream(zip.getEntry("manifest.json")).use { EvoJson.decodeFromString<BackupManifest>(it.readBytes().toString(Charsets.UTF_8)) }
-        require(manifest.format == "evo-learning-backup" && manifest.formatVersion == 2 && manifest.databaseVersion == 3)
+        require(manifest.format == "evo-learning-backup" && manifest.formatVersion == 3 && manifest.databaseVersion == 4)
         Instant.parse(manifest.exportedAt)
         val bytes = zip.getInputStream(zip.getEntry("learning-data.json")).use { it.readBytes() }
         require(sha256(bytes) == manifest.payloadSha256)

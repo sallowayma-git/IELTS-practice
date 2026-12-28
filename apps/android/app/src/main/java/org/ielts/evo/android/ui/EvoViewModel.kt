@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import org.ielts.evo.android.data.*
 import org.ielts.evo.android.domain.*
 
-enum class Screen { LIBRARY, PRACTICE, HISTORY, REVIEW, SETTINGS }
+enum class Screen { LIBRARY, PRACTICE, HISTORY, REVIEW, MISTAKES, SETTINGS }
 
 data class HistoryManagementState(
     val managing: Boolean = false,
@@ -55,7 +55,7 @@ class EvoViewModel(
     private val preferences: DisplayPreferences,
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
     private val setRepository: ReadingSetRepository? = null,
-) : ViewModel() {
+) : ViewModel(), QuestionActions {
     private val mutableState = MutableStateFlow(EvoUiState())
     val state = mutableState.asStateFlow()
     private data class Save(val draft: Draft?, val completion: CompletableDeferred<Boolean>? = null, val setDraft: SetDraft? = null)
@@ -254,13 +254,13 @@ class EvoViewModel(
         saves.trySend(Save(draft, setDraft = mutableState.value.setSession?.draft))
     }
 
-    fun answer(questionId: String, value: String) = edit { it.copy(answers = it.answers + (questionId to listOf(value)), currentQuestionId = questionId) }
-    fun focusQuestion(questionId: String) {
+    override fun answer(questionId: String, value: String) = edit { it.copy(answers = it.answers + (questionId to listOf(value)), currentQuestionId = questionId) }
+    override fun focusQuestion(questionId: String) {
         val draft = mutableState.value.session?.draft ?: return
         if (draft.pane != "questions" || draft.currentQuestionId != questionId)
             edit { it.copy(pane = "questions", currentQuestionId = questionId) }
     }
-    fun selectMany(group: QuestionGroup, value: String) {
+    override fun selectMany(group: QuestionGroup, value: String) {
         val draft = mutableState.value.session?.draft ?: return
         val selected = group.questions.flatMap { draft.answers[it.id].orEmpty() }.filter(String::isNotBlank).distinct().toMutableList()
         if (!selected.remove(value)) {
@@ -269,7 +269,7 @@ class EvoViewModel(
         }
         edit { old -> old.copy(answers = old.answers + group.questions.mapIndexed { i, q -> q.id to listOfNotNull(selected.getOrNull(i)) }) }
     }
-    fun mark(questionId: String) = edit { it.copy(marked = if (questionId in it.marked) it.marked - questionId else it.marked + questionId) }
+    override fun mark(questionId: String) = edit { it.copy(marked = if (questionId in it.marked) it.marked - questionId else it.marked + questionId) }
     fun pane(value: String) = transition { it.copy(pane = value) }
     fun scroll(pane: String, index: Int, offset: Int, assetId: String? = null) {
         val draft = mutableState.value.session?.draft ?: return

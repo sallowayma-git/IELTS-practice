@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      verify_mistakes:
+        description: Verify the complete P4-02 mistake review candidate and original APK compatibility
+        type: boolean
+        default: false
       verify_sets:
         description: Verify the complete P4 reading-set candidate and original APK compatibility
         type: boolean
@@ -50,6 +54,7 @@ jobs:
         run: |
           python developer/tests/android/convert_reading.py --check
           python -m unittest discover -s developer/tests/android -p 'test_*.py' -v
+          python -m unittest discover -s developer/project -p 'test_*.py' -v
       - name: Install pinned SDK packages
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Restore authorized internal signing key
@@ -192,7 +197,7 @@ jobs:
             emulator.log
 
   upgrade:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -200,7 +205,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5, p3-stable]
+        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5, p3-stable, p4-beta1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -257,7 +262,7 @@ jobs:
             emulator.log
 
   backup-compatibility:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -265,7 +270,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        receiver: [p3-beta4, p3-beta5, p3-stable]
+        receiver: [p3-beta4, p3-beta5, p3-stable, p4-beta1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -367,8 +372,50 @@ jobs:
           retention-days: 90
           path: reading-set-evidence/
 
+  mistake-evidence:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_mistakes
+    needs: [build, device, upgrade, backup-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - run: sdkmanager 'build-tools;37.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-upgrade-*
+          path: upgrade-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-device-*
+          path: device-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-backup-compatibility-*
+          path: compatibility-artifacts
+      - name: Independently verify the mistake-review candidate
+        run: python developer/tests/android/verify_mistakes.py --build-root build-artifacts --device-reports device-artifacts --upgrade-reports upgrade-artifacts --compatibility-reports compatibility-artifacts --expected-source "${{ github.sha }}" --output mistake-review-evidence/verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-mistake-review-evidence
+          retention-days: 90
+          path: mistake-review-evidence/
+
   package:
-    if: github.event_name == 'workflow_dispatch' && !inputs.verify_sets && (inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && !inputs.verify_mistakes && !inputs.verify_sets && (inputs.verify_beta || inputs.verify_stable)
     needs: [build, device, upgrade, backup-compatibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10

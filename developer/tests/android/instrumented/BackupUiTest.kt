@@ -57,7 +57,7 @@ class BackupUiTest {
     }
     @Before fun prepare() {
         app.database.clearAllTables()
-        runBlocking { seedBackupFixture(app.database, sixTableFixture()); app.preferences.setTheme("system") }
+        runBlocking { seedBackupFixture(app.database, tenTableFixture()); app.preferences.setTheme("system") }
         app.contentResolver.call(provider, "reset", null, null)
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
     }
@@ -166,6 +166,6 @@ class BackupUiTest {
                 screenshot(if (landscape) "controls-landscape" else "controls-portrait")
             }
         } finally { device.setOrientationNatural(); device.unfreezeRotation() }
-        assertEquals(sixTableFixture(), runBlocking { app.backups.capture() })
+        assertEquals(tenTableFixture(), runBlocking { app.backups.capture() })
     }
 }

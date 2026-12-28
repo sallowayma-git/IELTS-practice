@@ -82,6 +82,7 @@ class RoomReadingRepository(
         val attempt = Attempt(draft.id, draft, Instant.now().toString(), asset, result)
         dao.insertAttempt(AttemptEntity(attempt.id, asset.id, asset.title, attempt.submittedAt,
             result.correct, result.total, draft.durationMs, EvoJson.encodeToString(attempt)))
+        collectSubmittedMistakes(database, "passage", EvoJson.encodeToString(attempt))
         dao.removeDraft(draft.id)
         attempt
     } }
