@@ -13,7 +13,8 @@ from upgrade_support import PACKAGE, ROOM_IDENTITIES, baselines as all_baselines
 def baselines():
     """Keep the accepted P3 kit's seven original upgrade baselines frozen."""
     catalog = all_baselines()
-    return dict(catalog, baselines={k: v for k, v in catalog["baselines"].items() if k != "p3-stable"})
+    names = {"p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3", "p3-beta4", "p3-beta5"}
+    return dict(catalog, baselines={k: v for k, v in catalog["baselines"].items() if k in names})
 
 
 DEVICE_COUNTS = {

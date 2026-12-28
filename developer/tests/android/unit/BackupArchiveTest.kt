@@ -18,9 +18,10 @@ class BackupArchiveTest {
         try {
             val snapshot = fixture()
             val manifest = BackupArchive.write(file, snapshot, "2026-12-23T00:02:00Z", "org.ielts.evo.android.debug", "0.2.0-beta.3", 4)
-            val expectedPayload = resource("backup-v1-learning-data.json").trimEnd().removeSuffix("}") + ",\"setDrafts\":[],\"setAttempts\":[]}"
+            val expectedPayload = resource("backup-v1-learning-data.json").trimEnd().removeSuffix("}") +
+                ",\"setDrafts\":[],\"setAttempts\":[],\"mistakeSources\":[],\"mistakes\":[],\"reviewDrafts\":[],\"reviewAttempts\":[]}"
             assertEquals(EvoJson.decodeFromString<BackupManifest>(resource("backup-v1-manifest.json")).copy(
-                formatVersion = 2, databaseVersion = 3, payloadSha256 = BackupArchive.sha256(expectedPayload.toByteArray())), manifest)
+                formatVersion = 3, databaseVersion = 4, payloadSha256 = BackupArchive.sha256(expectedPayload.toByteArray())), manifest)
             ZipFile(file).use { zip ->
                 assertEquals(2, zip.size())
                 val text = zip.getInputStream(zip.getEntry("learning-data.json")).use { it.readBytes().toString(Charsets.UTF_8) }

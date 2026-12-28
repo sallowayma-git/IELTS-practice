@@ -1,5 +1,16 @@
 # Android verification
 
+P4-02 targets **0.3.0-beta.2 / 9**, Room **4**, backup format **3**. Dispatch
+`verify_mistakes=true` for the complete persistent-review gate: **309 device
+executions over 13 configurations**, six observed restore interruptions, two
+review process restarts, **18 original-APK upgrades**, ten actual legacy file
+imports and eight original-app format-3 rejections. Raw evidence and the
+independent `android-mistake-review-evidence` report are retained for 90 days.
+See [MISTAKE_REVIEW.md](MISTAKE_REVIEW.md) for behavior, persistence and evidence
+requirements. Physical integration remains P4-07 scope.
+
+The following P4-01 description records its independently accepted baseline.
+
 P4-01 targets **0.3.0-beta.1 / 8**, Room **3**, backup format **2**. Dispatch
 `verify_sets=true` for the complete reading-set candidate gate: **260 device
 executions**, the six existing observed restore interruptions, two additional

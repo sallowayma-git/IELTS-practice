@@ -39,7 +39,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
                 val record = journal.read()
                 val message = if (record != null) {
                     val current = repository.current()
-                    when (if (record.fingerprintVersion == 1) current.legacyFingerprint ?: "" else current.fingerprint) {
+                    when (current.forVersion(record.fingerprintVersion) ?: "") {
                         record.after -> "上次操作后，学习数据已与备份完整一致。"
                         record.before -> if (record.after == null) "上次读取备份已中断，原学习数据完整保留。请重新选择备份。"
                             else "上次恢复未提交，原学习数据完整保留。请重新选择备份。"
@@ -82,11 +82,11 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
         reading = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 beforeRestore()
-                journal.begin(RestoreOperationRecord(UUID.randomUUID().toString(), repository.current().fingerprint, fingerprintVersion = 2))
+                journal.begin(RestoreOperationRecord(UUID.randomUUID().toString(), repository.current().fingerprint, fingerprintVersion = 3))
                 val backup = importer.prepare(source)
                 prepared = backup
                 val current = repository.current()
-                mutableState.value = RestoreUiState(RestorePhase.PREVIEW, preview = RestorePreview(backup.manifest, current))
+                mutableState.value = RestoreUiState(RestorePhase.PREVIEW, preview = RestorePreview(backup.manifest, current, backup.snapshot.counts()))
             } catch (error: Exception) {
                 withContext(NonCancellable) { discard(); runCatching { journal.clear() } }
                 finish(RestoreUiState(if (error is CancellationException) RestorePhase.IDLE else RestorePhase.FAILED,
@@ -129,7 +129,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
                     beforeRestore()
                     importer.verify(backup)
                     val target = withContext(snapshotDispatcher) { backup.snapshot.fingerprint() }
-                    journal.begin(RestoreOperationRecord(backup.id, preview.local.fingerprint, target, fingerprintVersion = 2))
+                    journal.begin(RestoreOperationRecord(backup.id, preview.local.fingerprint, target, fingerprintVersion = 3))
                     repository.replace(backup.snapshot, preview.local.fingerprint)
                     committed = true
                     afterRestore()

@@ -9,7 +9,7 @@ fun interface BackupRepository {
 
 class RoomBackupRepository(private val database: EvoDatabase) : BackupRepository {
     override suspend fun capture(): BackupSnapshot = database.withTransaction {
-        check(database.openHelper.readableDatabase.version == 3)
+        check(database.openHelper.readableDatabase.version == 4)
         BackupSnapshot(
             database.readingDao().backupDrafts().map { BackupDraft(it.assetId, it.draftId, it.revision, it.updatedAt, it.draftJson, it.assetJson) },
             database.readingDao().backupAttempts().map { BackupAttempt(it.id, it.assetId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson) },
@@ -17,6 +17,10 @@ class RoomBackupRepository(private val database: EvoDatabase) : BackupRepository
             database.annotationDao().backupAnnotations().map { BackupAnnotation(it.id, it.versionId, it.blockIndex, it.start, it.end, it.quote, it.note, it.createdAt, it.updatedAt, it.revision) },
             database.readingSetDao().backupDrafts().map { BackupSetDraft(it.setId, it.draftId, it.revision, it.updatedAt, it.draftJson, it.snapshotJson) },
             database.readingSetDao().backupAttempts().map { BackupSetAttempt(it.id, it.setId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson) },
+            database.mistakeReviewDao().sources().map { BackupMistakeSource(it.id, it.snapshotJson) },
+            database.mistakeReviewDao().entries().map { BackupMistake(it.id, it.sourceId, it.entryJson) },
+            database.mistakeReviewDao().drafts().map { BackupReviewDraft(it.mistakeId, it.draftId, it.revision, it.updatedAt, it.draftJson) },
+            database.mistakeReviewDao().attempts().map { BackupReviewAttempt(it.id, it.mistakeId, it.sequence, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson) },
         )
     }
 }

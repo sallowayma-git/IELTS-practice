@@ -107,7 +107,8 @@ class ReadingSetRepositoryTest {
         repo.submit(repo.openDraft("practice-set-01").draft)
         repo.openDraft("practice-set-02")
         val backup = RoomBackupRepository(db).capture()
-        assertEquals(BackupCounts(1, 1, 2, 1, 1, 1), backup.counts())
+        val expectedMistakes = collectMistakes("set", backup.setAttempts.single().attemptJson).entries.size
+        assertEquals(BackupCounts(1, 1, 2, 1, 1, 1, 1, expectedMistakes, 0, 0), backup.counts())
         assertEquals(backupFixture().drafts, backup.drafts)
         assertNull(backup.legacyFingerprint())
         val restore = RoomBackupRestoreRepository(db)

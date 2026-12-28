@@ -77,7 +77,7 @@ def devices(root, metadata):
 
 
 def upgrades(root, metadata):
-    registry = baselines()["baselines"]
+    registry = {k: v for k, v in baselines()["baselines"].items() if v["version_code"] <= 7}
     expected = {(api, name) for api in ("26", "37") for name in registry}
     found, forward = {}, []
     for path in Path(root).rglob("upgrade-report.json"):

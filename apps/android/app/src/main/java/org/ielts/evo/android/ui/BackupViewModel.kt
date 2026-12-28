@@ -90,7 +90,8 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
                     exporter.save(backup, destination)
                     val counts = backup.manifest.counts
                     result = BackupUiState(BackupPhase.SUCCESS, backup.displayName,
-                        message = "备份已保存并验证：${counts.drafts} 份草稿、${counts.attempts} 条历史、${counts.annotations} 条批注、${counts.annotationVersions} 个文章版本。")
+                        message = "备份已保存并验证：${counts.drafts} 份草稿、${counts.attempts} 条历史、${counts.annotations} 条批注、${counts.annotationVersions} 个文章版本。" +
+                            "${counts.setDrafts} 份套题草稿、${counts.setAttempts} 条套题历史、${counts.mistakeSources} 份错题来源、${counts.mistakes} 条错题、${counts.reviewDrafts} 份重练草稿、${counts.reviewAttempts} 次重练结果。")
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error

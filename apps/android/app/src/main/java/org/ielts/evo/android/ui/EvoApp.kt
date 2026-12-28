@@ -13,15 +13,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: BackupViewModel, restores: RestoreViewModel) {
+fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: BackupViewModel, restores: RestoreViewModel,
+    mistakes: MistakeReviewViewModel? = null) {
     val state by model.state.collectAsStateWithLifecycle()
     val backupState by backups.state.collectAsStateWithLifecycle()
     val restoreState by restores.state.collectAsStateWithLifecycle()
+    val mistakeState = mistakes?.state?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(state.screen) { mistakes?.visible(state.screen == Screen.MISTAKES) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val annotationAsset = when (state.screen) {
         Screen.PRACTICE -> state.session?.asset
         Screen.REVIEW -> state.review?.asset
+        Screen.MISTAKES -> mistakeState?.detail?.let { it.entry.original(it.source).asset }
         else -> null
     }
     LaunchedEffect(annotationAsset) { annotations.bind(annotationAsset) }
@@ -31,16 +35,23 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
     }
     EvoTheme(state.theme) {
         BackHandler(enabled = state.screen != Screen.LIBRARY) {
-            if (!backupState.busy && !restoreState.busy) model.back()
+            if (!backupState.busy && !restoreState.busy) {
+                if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.back { model.navigate(Screen.LIBRARY) }
+                else model.back()
+            }
         }
         Scaffold(
             modifier = Modifier.fillMaxSize().imePadding(),
             bottomBar = {
-                if (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.SETTINGS)) {
+                if (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.SETTINGS) ||
+                    (state.screen == Screen.MISTAKES && mistakeState?.screen == MistakeScreen.LIST)) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录", Screen.SETTINGS to "设置").forEach { (screen, label) ->
-                            NavigationBarItem(selected = state.screen == screen, onClick = { model.navigate(screen) },
-                                enabled = !state.busy && !backupState.busy && !restoreState.busy,
+                        (listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录") +
+                            (if (mistakes != null) listOf(Screen.MISTAKES to "错题") else emptyList()) + (Screen.SETTINGS to "设置")).forEach { (screen, label) ->
+                            NavigationBarItem(selected = state.screen == screen, onClick = {
+                                if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.leave { model.navigate(screen) }
+                                else model.navigate(screen)
+                            }, enabled = !state.busy && !backupState.busy && !restoreState.busy && mistakeState?.busy != true,
                                 icon = { NavDrawing(screen) }, label = { Text(label) },
                                 modifier = Modifier.testTag("nav-${screen.name}"))
                         }
@@ -61,6 +72,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                         Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model, annotations) }
                         Screen.HISTORY -> HistoryScreen(state, model)
                         Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview) }
+                        Screen.MISTAKES -> if (mistakes != null && mistakeState != null) MistakeScreenContent(mistakeState, mistakes, annotations)
                         Screen.SETTINGS -> SettingsScreen(state, model, backups, restores)
                     }
                 }

@@ -78,6 +78,11 @@ fun NavDrawing(screen: Screen) {
                 drawLine(color, center, Offset(w * .5f, h * .23f), s)
                 drawLine(color, center, Offset(w * .71f, h * .6f), s)
             }
+            Screen.MISTAKES -> {
+                drawRect(color, topLeft = Offset(w * .16f, h * .1f), size = androidx.compose.ui.geometry.Size(w * .68f, h * .8f), style = Stroke(s))
+                drawLine(color, Offset(w * .3f, h * .5f), Offset(w * .45f, h * .65f), s)
+                drawLine(color, Offset(w * .45f, h * .65f), Offset(w * .72f, h * .33f), s)
+            }
             else -> {
                 for (i in 1..3) {
                     val y = h * i / 4

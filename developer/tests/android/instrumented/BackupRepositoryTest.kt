@@ -93,7 +93,14 @@ class BackupRepositoryTest {
             val observed = (0 until 100).map { repository.capture().also { it.validate(); yield() } }
             lifecycle.join()
             assertTrue(observed.all { it in committed })
-            assertEquals(BackupCounts(0, 0, 0, 0), repository.capture().counts())
+            val retained = repository.capture()
+            assertEquals(BackupCounts(0, 0, 0, 0), retained.copy(mistakeSources = emptyList(), mistakes = emptyList()).counts())
+            assertEquals(15, retained.mistakeSources.size)
+            val expected = retained.mistakeSources.flatMap { row ->
+                val source = EvoJson.decodeFromString<MistakeSourceSnapshot>(row.snapshotJson)
+                collectMistakes(source.kind, source.attemptJson).entries
+            }
+            assertEquals(expected.map { it.id }.toSet(), retained.mistakes.map { it.id }.toSet())
         } finally { database.close() }
     }
 }

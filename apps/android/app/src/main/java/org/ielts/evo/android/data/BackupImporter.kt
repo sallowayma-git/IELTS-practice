@@ -18,7 +18,7 @@ import org.ielts.evo.android.domain.*
 
 data class PreparedRestore(val id: String, val file: File, val manifest: BackupManifest,
     val archiveSha256: String, val snapshot: BackupSnapshot)
-data class RestorePreview(val manifest: BackupManifest, val local: LocalRestoreState)
+data class RestorePreview(val manifest: BackupManifest, val local: LocalRestoreState, val targetCounts: BackupCounts = manifest.counts)
 
 fun interface BackupSource { fun open(source: String): InputStream }
 interface BackupImporter {
@@ -114,10 +114,11 @@ private suspend fun parse(file: File, applicationId: String): Pair<BackupManifes
     val version = envelope["formatVersion"]?.jsonPrimitive?.intOrNull
     val databaseVersion = envelope["databaseVersion"]?.jsonPrimitive?.intOrNull
     if (envelope["format"]?.jsonPrimitive?.content != "evo-learning-backup" ||
-        (version to databaseVersion) !in setOf(1 to 2, 2 to 3))
-        throw BackupImportException("此备份格式或数据库版本不受支持，支持格式 1／数据库 2，以及格式 2／数据库 3。")
+        (version to databaseVersion) !in setOf(1 to 2, 2 to 3, 3 to 4))
+        throw BackupImportException("此备份格式或数据库版本不受支持，支持格式 1／数据库 2、格式 2／数据库 3、格式 3／数据库 4。")
     val categories = setOf("drafts", "attempts", "annotationVersions", "annotations") +
-        if (version == 2) setOf("setDrafts", "setAttempts") else emptySet()
+        (if (version != 1) setOf("setDrafts", "setAttempts") else emptySet()) +
+        (if (version == 3) setOf("mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts") else emptySet())
     require(envelope.getValue("counts").jsonObject.keys == categories)
     val manifest = EvoJson.decodeFromJsonElement<BackupManifest>(envelope)
     if (manifest.applicationId != applicationId) throw BackupImportException("此备份来自其他应用包，不能恢复到当前应用。")
@@ -125,7 +126,8 @@ private suspend fun parse(file: File, applicationId: String): Pair<BackupManifes
     Instant.parse(manifest.exportedAt)
     require(manifest.payloadSha256.matches(Regex("[0-9a-f]{64}")))
     require(listOf(manifest.counts.drafts, manifest.counts.attempts, manifest.counts.annotations, manifest.counts.annotationVersions,
-        manifest.counts.setDrafts, manifest.counts.setAttempts).all { it >= 0 })
+        manifest.counts.setDrafts, manifest.counts.setAttempts, manifest.counts.mistakeSources, manifest.counts.mistakes,
+        manifest.counts.reviewDrafts, manifest.counts.reviewAttempts).all { it >= 0 })
     val digest = MessageDigest.getInstance("SHA-256")
     // Verify every uncompressed byte before deserializing, including trailing bytes.
     verifiedEntry(zip, "learning-data.json", FileBackupImporter.MAX_PAYLOAD_BYTES).use { raw ->
@@ -143,7 +145,7 @@ private suspend fun parse(file: File, applicationId: String): Pair<BackupManifes
     val snapshot = EvoJson.decodeFromJsonElement<BackupSnapshot>(payload)
     snapshot.validate()
     require(snapshot.counts() == manifest.counts)
-    manifest to snapshot.canonical()
+    manifest to (if (version == 3) snapshot.canonical() else snapshot.backfillMistakes()).also { it.validate() }
 }
 
 private fun verifiedEntry(zip: ZipFile, name: String, maximum: Long): InputStream {

@@ -108,7 +108,7 @@ class RestoreViewModelTest {
             val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
             val after = backupFixture().localState()
             repo.current = if (committed) after else before
-            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 2)
+            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 3)
             val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle(mapOf("restorePending" to true)))
             store.put("restart-$committed", restarted); runCurrent()
             assertTrue(restarted.state.value.message!!.contains(if (committed) "完整一致" else "未提交"))
@@ -125,7 +125,7 @@ class RestoreViewModelTest {
 
     @Test fun legacyJournalIsClassifiedUsingOriginalFourTableFingerprint() = exercise { _, repo, importer, journal, operations, store ->
         val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
-        val after = backupFixture().localState()
+        val after = backupFixture().backfillMistakes().localState()
         for (committed in listOf(false, true)) {
             repo.current = if (committed) after else before
             journal.record = RestoreOperationRecord("legacy", requireNotNull(before.legacyFingerprint), after.legacyFingerprint)
@@ -138,6 +138,20 @@ class RestoreViewModelTest {
         val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
         store.put("legacy-new-data", restarted); runCurrent()
         assertFalse(restarted.state.value.message!!.contains("完整一致"))
+        assertEquals(0, repo.replacements)
+    }
+    @Test fun versionTwoJournalRequiresUnchangedDeterministicMistakes() = exercise { _, repo, importer, journal, operations, store ->
+        val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
+        val normalized = sixTableFixture().backfillMistakes()
+        for (changed in listOf(false, true)) {
+            val current = if (changed) normalized.copy(reviewDrafts = tenTableFixture().reviewDrafts) else normalized
+            repo.current = current.localState()
+            journal.record = RestoreOperationRecord("v2-$changed", requireNotNull(before.version2Fingerprint),
+                normalized.version2Fingerprint(), fingerprintVersion = 2)
+            val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
+            store.put("v2-$changed", restarted); runCurrent()
+            assertEquals(!changed, restarted.state.value.message!!.contains("完整一致"))
+        }
         assertEquals(0, repo.replacements)
     }
     @Test fun disposedOwnersRetainExclusivityUntilCancelledReadCleanupCompletes() = exercise { model, repo, importer, journal, operations, store ->

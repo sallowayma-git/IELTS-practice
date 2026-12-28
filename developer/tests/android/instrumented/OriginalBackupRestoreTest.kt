@@ -8,6 +8,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -21,8 +22,11 @@ class OriginalBackupRestoreTest {
         "p3-beta4" -> "0.2.0-beta.4（5）"
         "p3-beta5" -> "0.2.0-beta.5（6）"
         "p3-stable" -> "0.2.0（7）"
+        "p4-beta1" -> "0.3.0-beta.1（8）"
         else -> error("An original export-capable baseline must be selected")
     }
+    private fun expected() = (if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta1")
+        sixTableFixture() else backupFixture()).backfillMistakes()
     private fun waitFor(tag: String) = compose.waitUntil(20_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
@@ -32,8 +36,17 @@ class OriginalBackupRestoreTest {
     }
     @Test fun previewAndRestoreOriginalExport() {
         val version = sourceVersion()
+        // P4-01 uses the same six-table fixture for its upgrade seed and export.
+        // Add newer local work so this proves replacement, including review cleanup.
+        runBlocking {
+            val attempt = app.repository.submit(app.repository.openDraft("p3-high-229").draft)
+            val entry = app.mistakes.mistakes.first().first { it.source.attemptId == attempt.id }.entry
+            app.mistakes.submit(requireNotNull(app.mistakes.openDraft(entry.id).draft))
+            app.mistakes.openDraft(entry.id)
+        }
         val before = runBlocking { app.backups.capture() }
-        assertNotEquals(backupFixture(), before)
+        assertNotEquals(expected(), before)
+        assertTrue(before.reviewDrafts.isNotEmpty() && before.reviewAttempts.isNotEmpty())
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
         action("backup-restore")
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -47,11 +60,11 @@ class OriginalBackupRestoreTest {
             compose.onAllNodes(hasTestTag("restore-status") and hasText("已完整恢复", substring = true))
                 .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
+        assertEquals(expected(), runBlocking { app.backups.capture() })
     }
     @Test fun verifyRestoredAfterRestart() {
         sourceVersion()
         waitFor("library-list")
-        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
+        assertEquals(expected(), runBlocking { app.backups.capture() })
     }
 }

@@ -67,13 +67,18 @@ class UpgradeTests(unittest.TestCase):
     def test_physical_ui_rejects_stale_hierarchy_after_failed_dump(self):
         adb = Mock()
         adb.run.return_value = "ERROR: could not get idle state."
-        with self.assertRaisesRegex(ValueError, "refusing to reuse"):
+        with patch("verify_physical_upgrade_ui.time.sleep"), self.assertRaisesRegex(ValueError, "refusing to reuse"):
             verify_physical_upgrade_ui.Ui(adb).tree()
-        self.assertEqual(1, adb.run.call_count)  # Never read the stale XML file.
+        self.assertEqual(3, adb.run.call_count)
+        self.assertTrue(all(call.args[0] == "ui-dump" for call in adb.run.call_args_list))
+        self.assertEqual(3, len({call.args[-1] for call in adb.run.call_args_list}))
         adb.reset_mock()
-        adb.run.side_effect = ["UI hierchary dumped to: /sdcard/evo-p205-ui.xml", '<hierarchy rotation="0"/>']
-        self.assertEqual("0", verify_physical_upgrade_ui.Ui(adb).tree().get("rotation"))
-        self.assertEqual(2, adb.run.call_count)
+        adb.run.side_effect = ["ERROR: could not get idle state.",
+                              "UI hierarchy dumped to: /sdcard/evo-p205-ui-2.xml", '<hierarchy rotation="0"/>']
+        with patch("verify_physical_upgrade_ui.time.sleep"):
+            self.assertEqual("0", verify_physical_upgrade_ui.Ui(adb).tree().get("rotation"))
+        self.assertEqual(3, adb.run.call_count)
+        self.assertEqual(("ui-tree", "exec-out", "cat", "/sdcard/evo-p205-ui-2.xml"), adb.run.call_args_list[2].args)
 
     def test_physical_ui_selects_an_annotated_content_snapshot(self):
         asset = {"id": "article", "passage": ["original"]}
@@ -118,7 +123,7 @@ class UpgradeTests(unittest.TestCase):
             before = upgrade.database_snapshot(self.database(old, f"old-{old}"))
             after = upgrade.database_snapshot(self.database(3, f"new-{old}"))
             self.assertTrue(upgrade.compare_snapshots(before, after, target_version=3)["passed"])
-            self.assertEqual(set(upgrade.TABLE_KEYS), set(after["tables"]))
+            self.assertEqual(set(list(upgrade.TABLE_KEYS)[:6]), set(after["tables"]))
             for table in ("set_drafts", "set_attempts"):
                 changed = copy.deepcopy(after)
                 changed["tables"][table]["rows"] = [["unexpected"]]

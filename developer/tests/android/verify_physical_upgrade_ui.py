@@ -17,12 +17,17 @@ class Ui:
         self.index = 0
 
     def tree(self):
-        self.index += 1
-        dumped = self.adb.run("ui-dump", "shell", "uiautomator", "dump", "/sdcard/evo-p205-ui.xml", timeout=30)
-        if "dumped to:" not in dumped:
-            raise ValueError("Fresh UI hierarchy unavailable; refusing to reuse earlier coordinates")
-        xml = self.adb.run("ui-tree", "exec-out", "cat", "/sdcard/evo-p205-ui.xml")
-        return ET.fromstring(xml)
+        for attempt in range(3):
+            self.index += 1
+            path = f"/sdcard/evo-p205-ui-{self.index}.xml"
+            dumped = self.adb.run("ui-dump", "shell", "uiautomator", "dump", path, timeout=30)
+            if "dumped to:" in dumped:
+                xml = self.adb.run("ui-tree", "exec-out", "cat", path)
+                return ET.fromstring(xml)
+            # Retry only observation, never an action or a previous coordinate tree.
+            if attempt < 2:
+                time.sleep(.5)
+        raise ValueError("Fresh UI hierarchy unavailable after three attempts; refusing to reuse earlier coordinates")
 
     @staticmethod
     def text(node):

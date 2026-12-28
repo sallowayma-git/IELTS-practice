@@ -35,11 +35,34 @@ class BackupV2Test {
         try { block(directory) } finally { directory.walkBottomUp().forEach { it.delete() } }
     }
 
+    @Test fun originalVersionTwoValidatesSixCategoriesThenBackfillsStoredMistakes() = exercise { directory ->
+        val original = fixture()
+        val payload = EvoJson.encodeToString(BackupV2Snapshot(original.drafts, original.attempts, original.annotationVersions,
+            original.annotations, original.setDrafts, original.setAttempts)).toByteArray()
+        val manifest = BackupManifest(formatVersion = 2, databaseVersion = 3, exportedAt = "2026-12-27T00:00:00Z",
+            applicationId = appId, versionName = "0.3.0-beta.1", versionCode = 8, counts = original.counts(), payloadSha256 = BackupArchive.sha256(payload))
+        val document = EvoJson.encodeToJsonElement(manifest).jsonObject
+        val counts = JsonObject(document.getValue("counts").jsonObject.filterKeys {
+            it in setOf("drafts", "attempts", "annotationVersions", "annotations", "setDrafts", "setAttempts") })
+        val file = File(directory, "original-v2.zip")
+        ZipOutputStream(file.outputStream()).use { zip ->
+            for ((name, bytes) in listOf("manifest.json" to JsonObject(document + ("counts" to counts)).toString().toByteArray(), "learning-data.json" to payload)) {
+                zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+            }
+        }
+        val restored = FileBackupImporter(File(directory, "staging"), BackupSource { file.inputStream() }, appId).prepare("v2")
+        assertEquals(original.counts(), restored.manifest.counts)
+        assertEquals(original.backfillMistakes(), restored.snapshot)
+        assertTrue(restored.snapshot.mistakes.isNotEmpty())
+        assertEquals(original.setAttempts, restored.snapshot.setAttempts)
+        assertNotNull(restored.snapshot.version2Fingerprint())
+    }
+
     @Test fun sixCategoriesRoundTripWithExactOriginalRecordJsonAndCurrentManifest() = exercise { directory ->
         val file = File(directory, "export.zip")
         val original = fixture()
         val manifest = BackupArchive.write(file, original, "2026-12-27T02:00:00Z", appId, "0.3.0-beta.1", 8)
-        assertEquals(2, manifest.formatVersion); assertEquals(3, manifest.databaseVersion)
+        assertEquals(3, manifest.formatVersion); assertEquals(4, manifest.databaseVersion)
         assertEquals(BackupCounts(1, 1, 2, 1, 1, 1), manifest.counts)
         val importer = FileBackupImporter(File(directory, "staging"), BackupSource { file.inputStream() }, appId)
         val prepared = importer.prepare("source")
@@ -73,7 +96,7 @@ class BackupV2Test {
     }
 
     @Test fun legacyFingerprintMatchesIndependentOriginalSerializationAndNewDataChangesCurrentFingerprint() {
-        val original = legacy()
+        val original = legacy().backfillMistakes()
         assertEquals("13d76ec53ca95a68131ff0c22ca38b42707f2b89eb3277e9db511dc02ed4dda0", original.legacyFingerprint())
         assertNotEquals(original.legacyFingerprint(), original.fingerprint())
         assertNull(fixture().legacyFingerprint())
@@ -84,11 +107,13 @@ class BackupV2Test {
 
     @Test fun preUpgradeJournalWithoutVersionRemainsReadable() = exercise { directory ->
         val file = File(directory, "journal.json")
-        val before = requireNotNull(legacy().legacyFingerprint())
+        val before = requireNotNull(legacy().backfillMistakes().legacyFingerprint())
         file.writeText("{\"id\":\"old\",\"before\":\"$before\",\"after\":null}")
         val journal = FileRestoreJournal(file)
         assertEquals(1, journal.read()!!.fingerprintVersion)
-        journal.begin(RestoreOperationRecord("new", fixture().fingerprint(), fingerprintVersion = 2))
+        journal.begin(RestoreOperationRecord("v2", requireNotNull(fixture().backfillMistakes().version2Fingerprint()), fingerprintVersion = 2))
         assertEquals(2, journal.read()!!.fingerprintVersion)
+        journal.begin(RestoreOperationRecord("new", fixture().fingerprint(), fingerprintVersion = 3))
+        assertEquals(3, journal.read()!!.fingerprintVersion)
     }
 }

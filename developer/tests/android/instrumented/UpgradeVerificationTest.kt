@@ -11,11 +11,26 @@ import org.junit.Test
 
 /** Only reads records seeded by the original distributed APK. No reset or seed. */
 class UpgradeVerificationTest {
+    @Test fun wholeSetRecordsRemainReadable() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<EvoApplication>()
+        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta1")
+        val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "reading-set-process.json").readText())
+        assertEquals(4, app.database.openHelper.readableDatabase.version)
+        assertEquals(original.backfillMistakes(), app.backups.capture())
+        val row = original.setDrafts.single()
+        assertEquals(EvoJson.decodeFromString<SetDraft>(row.draftJson), app.sets.openDraft(row.setId).draft)
+        original.setAttempts.forEach { assertEquals(EvoJson.decodeFromString<SetAttempt>(it.attemptJson), app.sets.attempt(it.id)) }
+        for (entry in app.mistakes.mistakes.first()) {
+            val detail = app.mistakes.detail(entry.entry.id)
+            assertTrue(detail.sourceAvailable); assertTrue(detail.attempts.isEmpty()); assertNull(detail.draft)
+        }
+        assertEquals(original.backfillMistakes(), app.backups.capture())
+    }
     @Test fun persistedRecordsRemainReadable() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         val baseline = InstrumentationRegistry.getArguments().getString("upgradeBaseline")
         require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3", "p3-beta4", "p3-beta5", "p3-stable"))
-        assertEquals(3, app.database.openHelper.readableDatabase.version)
+        assertEquals(4, app.database.openHelper.readableDatabase.version)
         val session = app.repository.openDraft("p2-high-235")
         assertEquals(listOf("Siberian polecat"), session.draft.answers["q1"])
         assertEquals(setOf("q1"), session.draft.marked)
