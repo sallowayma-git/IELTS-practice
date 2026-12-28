@@ -8,6 +8,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -35,8 +36,17 @@ class OriginalBackupRestoreTest {
     }
     @Test fun previewAndRestoreOriginalExport() {
         val version = sourceVersion()
+        // P4-01 uses the same six-table fixture for its upgrade seed and export.
+        // Add newer local work so this proves replacement, including review cleanup.
+        runBlocking {
+            val attempt = app.repository.submit(app.repository.openDraft("p3-high-229").draft)
+            val entry = app.mistakes.mistakes.first().first { it.source.attemptId == attempt.id }.entry
+            app.mistakes.submit(requireNotNull(app.mistakes.openDraft(entry.id).draft))
+            app.mistakes.openDraft(entry.id)
+        }
         val before = runBlocking { app.backups.capture() }
         assertNotEquals(expected(), before)
+        assertTrue(before.reviewDrafts.isNotEmpty() && before.reviewAttempts.isNotEmpty())
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
         action("backup-restore")
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())

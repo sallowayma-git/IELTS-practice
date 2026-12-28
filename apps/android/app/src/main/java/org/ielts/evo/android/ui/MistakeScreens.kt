@@ -155,12 +155,17 @@ private fun MistakeContent(state: MistakeUiState, model: MistakeReviewViewModel,
                     }
                 }
             }
-            if (dual) Row(Modifier.weight(1f).testTag("mistake-dual-pane")) {
-                AnnotatedPassagePane(original.asset, passage, annotations, Modifier.weight(1f).fillMaxHeight())
-                questionPane(Modifier.weight(1f))
-            } else if ((if (retry) draft?.pane else readPane) == "passage")
-                AnnotatedPassagePane(original.asset, passage, annotations, Modifier.weight(1f).fillMaxWidth())
-            else questionPane(Modifier.weight(1f).fillMaxWidth())
+            // Keep keyed panes under one parent when the IME changes the layout.
+            // Moving the focused field between branches would dispose its input session.
+            Row(Modifier.weight(1f).fillMaxWidth().then(if (dual) Modifier.testTag("mistake-dual-pane") else Modifier)) {
+                val pane = if (retry) draft?.pane else readPane
+                if (dual || pane == "passage") key("passage", detail.entry.id) {
+                    AnnotatedPassagePane(original.asset, passage, annotations, Modifier.weight(1f).fillMaxHeight())
+                }
+                if (dual || pane == "questions") key("questions", detail.entry.id) {
+                    questionPane(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
