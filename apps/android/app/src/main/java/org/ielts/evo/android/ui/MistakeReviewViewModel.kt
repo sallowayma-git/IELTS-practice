@@ -90,7 +90,13 @@ class MistakeReviewViewModel(private val repository: MistakeReviewRepository,
         if (pane == "passage" && (draft.passageIndex != index || draft.passageOffset != offset)) edit { it.copy(passageIndex = index, passageOffset = offset) }
         if (pane == "questions" && (draft.questionIndex != index || draft.questionOffset != offset)) edit { it.copy(questionIndex = index, questionOffset = offset) }
     }
-    fun pause() { edit { it.copy(manuallyPaused = !it.manuallyPaused) }; reconcileClock() }
+    fun pause() {
+        if (state.value.busy || state.value.screen != MistakeScreen.RETRY) return
+        // Freeze first so the persisted duration and the stopped clock share one boundary.
+        if (state.value.draft?.practice?.manuallyPaused == false) clock.setActive(false, nowMs())
+        edit { it.copy(manuallyPaused = !it.manuallyPaused) }
+        reconcileClock()
+    }
     fun retrySave() = edit { it }
     fun dismissError() { mutableState.update { it.copy(error = null) } }
 

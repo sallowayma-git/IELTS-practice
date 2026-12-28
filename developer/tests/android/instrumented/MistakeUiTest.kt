@@ -55,7 +55,11 @@ class MistakeUiTest {
         if (exists("mistake-pane-questions")) compose.onNodeWithTag("mistake-pane-questions").performScrollTo().performClick()
         compose.onNodeWithTag("mistake-questions").performScrollToNode(hasTestTag("answer-q1"))
     }
-    private fun back() = compose.onNodeWithTag("mistake-back").performScrollTo().performClick()
+    private fun back(toList: Boolean = false) {
+        compose.onNodeWithTag("mistake-back").performScrollTo().performClick()
+        compose.waitUntil(10_000) { if (toList) exists("mistake-list")
+            else exists("mistake-retry") && !exists("mistake-submit") && !exists("mistake-result") }
+    }
     private fun submit() {
         compose.onNodeWithTag("mistake-submit").performScrollTo().performClick()
         compose.onNodeWithTag("mistake-submit-confirm").performClick()
@@ -63,6 +67,7 @@ class MistakeUiTest {
     }
     private fun screenshot(name: String) {
         compose.waitForIdle()
+        android.os.SystemClock.sleep(500)
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(folder, "mistake-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -92,13 +97,13 @@ class MistakeUiTest {
         assertEquals(saved.practice.durationMs, runBlocking { app.mistakes.detail(entry.id).draft!!.practice.durationMs })
         submit(); compose.onNodeWithTag("mistake-result").assertTextContains("已答对", substring = true)
         screenshot("correct-result")
-        back(); back(); compose.waitUntil(10_000) { exists("mistake-empty") }
+        back(); back(toList = true); compose.waitUntil(10_000) { exists("mistake-empty") }
         compose.onNodeWithTag("mistake-filter-correct").performClick()
         compose.waitUntil(10_000) { exists("mistake-item") }; detail(); retry()
         compose.onNodeWithTag("answer-q1").assertTextContains("", substring = false)
         assertTrue(runBlocking { app.mistakes.detail(entry.id).draft!!.practice.answers.isEmpty() })
         submit(); compose.onNodeWithTag("mistake-result").assertTextContains("待复习", substring = true)
-        back(); back(); compose.waitUntil(10_000) { exists("mistake-empty") }
+        back(); back(toList = true); compose.waitUntil(10_000) { exists("mistake-empty") }
         compose.onNodeWithTag("mistake-filter-pending").performClick()
         compose.waitUntil(10_000) { exists("mistake-item") }; detail()
         compose.onNodeWithTag("mistake-questions").performScrollToNode(hasTestTag("mistake-delete"))
