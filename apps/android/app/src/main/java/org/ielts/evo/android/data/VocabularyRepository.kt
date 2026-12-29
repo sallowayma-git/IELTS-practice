@@ -70,7 +70,7 @@ class RoomVocabularyRepository(private val database: EvoDatabase) : VocabularyRe
             contexts[context.identity]?.let { require(it == context) { "Source context has changed" } }
             contexts[context.identity] = context
         }
-        val merged = previous.copy(contexts = contexts.values.toList(), dictionary = previous.dictionary ?: entry.dictionary)
+        val merged = previous.copy(contexts = contexts.values.toList())
         if (merged == previous) return@withTransaction previous
         val updated = merged.copy(revision = Math.addExact(previous.revision, 1), updatedAt = now(previous))
         check(dao.update(VocabularyEntity.from(updated)) == 1)

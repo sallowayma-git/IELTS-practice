@@ -33,6 +33,9 @@ class VocabularyRepositoryTest {
         val merged = repository.collect(duplicate.copy(contexts = listOf(another)), 0)
         assertEquals(first.id, merged.id); assertEquals("原笔记", merged.note)
         assertEquals(2, merged.contexts.size); assertEquals(1L, merged.revision)
+        val dictionary = DictionaryEntry("example", "example", "", "n. example", "例子", "")
+        assertEquals(merged, repository.collect(duplicate.copy(dictionary = dictionary), 0))
+        assertNull(repository.get(first.id).dictionary) // Collecting again must not revoke custom-headword editing.
         repository.collect(entry("另一义项"), 0)
         assertEquals(2, db.vocabularyDao().backup().size)
     }
