@@ -64,6 +64,7 @@ def export_candidate(args, adb, report):
     validate_target(args.apk, metadata, max(spec["version_code"] for spec in baselines()["baselines"].values()), args.test_apk)
     report["build"] = metadata
     report["installed"] = fresh_install(adb, args.apk, args.test_apk, metadata["apk_sha256"])
+    report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
     adb.instrument("export-in-candidate", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", "p3-beta4")
     adb.stop()
     source = adb.snapshot(args.output / "database")
@@ -90,6 +91,7 @@ def restore_original(args, adb, report):
     report.update(source_build=metadata, receiver_baseline=receiver, receiver_build=spec,
                   direction="candidate-to-" + receiver, source_report=source_report, source_export=export)
     report["installed_receiver"] = fresh_install(adb, args.baseline_apk, args.baseline_test_apk, spec["apk_sha256"])
+    report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
     adb.instrument("seed-in-original-receiver", "org.ielts.evo.android.ProcessPersistenceTest#seed", receiver)
     report["transferred_archive_sha256"] = transfer_export(adb, archive)
     ui = Ui(adb)

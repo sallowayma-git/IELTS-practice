@@ -12,7 +12,7 @@ import time
 
 from build_info import PACKAGE, PREVIEW_CERTIFICATE, apk_manifest, certificate, sha256
 from collect_physical_evidence import png_dimensions, validate_build
-from run_device_checks import instrumentation_passed
+from run_device_checks import instrumentation_passed, prepare_emulator_window
 
 COMPONENT = PACKAGE + "/org.ielts.evo.android.MainActivity"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
@@ -171,6 +171,12 @@ class Adb:
         self.run("force-stop", "shell", "am", "force-stop", PACKAGE)
         if self.run("verify-stopped", "shell", "pidof", PACKAGE, missing=True):
             raise ValueError("Application must be stopped for a consistent snapshot")
+
+    def prepare_window(self, sdk):
+        record = {}
+        prepare_emulator_window(self.run, sdk, record)
+        self.stop()
+        return record
 
     def snapshot(self, directory):
         if self.run("snapshot-stopped", "shell", "pidof", PACKAGE, missing=True):

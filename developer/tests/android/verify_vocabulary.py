@@ -102,6 +102,7 @@ def upgrades(root, metadata):
         spec = registry[key[1]]
         require(report.get("passed") and report.get("device_kind") == "emulator" and
                 report.get("target_build") == metadata and report.get("baseline_build") == spec, "Failed or mismatched upgrade")
+        require(report.get("window_preflight", {}).get("passed"), "Missing original-app window preparation")
         commands(report, {"seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui",
                           "export-upgraded-data", "replace-upgraded-data", "restore-upgraded-export", "restart-upgraded-restore"})
         for command in report["commands"]:
@@ -150,11 +151,13 @@ def rejections(root, metadata):
         require(report.get("passed") and report.get("device_kind") == "emulator" and
                 report.get("source_build") == metadata and report.get("receiver_build") == spec and
                 report.get("rejection_observed") is True and "不受支持" in report.get("rejection_message", ""), "Missing original-app rejection")
+        require(report.get("window_preflight", {}).get("passed"), "Missing original-receiver window preparation")
         commands(report, {"initial-package", "seed-in-original-receiver", "readback-transferred-document"})
         source_path = directory.parent / "source"
         source_report = read(source_path / "source-report.json")
         require(source_report.get("passed") and source_report.get("build") == metadata and
                 source_report == report["source_report"] and source_report["device"]["sdk"] == key[0], "Changed donor evidence")
+        require(source_report.get("window_preflight", {}).get("passed"), "Missing donor window preparation")
         commands(source_report, {"initial-package", "export-in-candidate"})
         source = database_snapshot(source_path / "database")
         archive = source_path / "candidate-export.zip"

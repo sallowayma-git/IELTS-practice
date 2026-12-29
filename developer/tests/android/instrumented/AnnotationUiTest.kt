@@ -137,7 +137,7 @@ class AnnotationUiTest {
         val menuItem = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             .wait(Until.findObject(By.text("添加批注")), 10_000)
         assertNotNull("The native toolbar must expose Add annotation", menuItem)
-        menuItem!!.click()
+        clickStableSelectionAction("添加批注")
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("annotation-note").assertExists()
     }

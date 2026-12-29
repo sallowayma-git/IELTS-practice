@@ -101,7 +101,7 @@ class VocabularyUiTest {
             expected = VocabularyContextSnapshot.capture(asset, block, text.selectionStart, text.selectionEnd) }
         var menu = device.wait(Until.findObject(By.text("查词")), 5_000)
         if (menu == null) { device.findObject(By.desc("More options"))?.click(); menu = device.wait(Until.findObject(By.text("查词")), 5_000) }
-        assertNotNull("Native selection must expose lookup", menu); menu!!.click(); waitFor("dictionary-query")
+        assertNotNull("Native selection must expose lookup", menu); clickStableSelectionAction("查词"); waitFor("dictionary-query")
         assertEquals(expected, vocabulary.state.value.context)
         compose.onNodeWithTag("vocabulary-close").performClick()
         return expected!!

@@ -33,6 +33,7 @@ def execute(args):
         adb.run("install-baseline", "install", "-t", args.baseline_apk.resolve(), timeout=120)
         adb.run("install-baseline-tests", "install", "-t", args.baseline_test_apk.resolve(), timeout=120)
         adb.installed(spec["apk_sha256"])
+        report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
         original_source = None
         if args.baseline in EXPORT_BASELINES:
             adb.instrument("export-in-original-app", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", args.baseline)
