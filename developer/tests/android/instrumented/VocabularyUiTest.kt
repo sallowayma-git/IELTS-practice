@@ -6,12 +6,15 @@ import android.widget.TextView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.*
 import androidx.test.espresso.matcher.ViewMatchers.*
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.*
 import java.io.File
@@ -86,7 +89,8 @@ class VocabularyUiTest {
             floatArrayOf(origin[0] + text.totalPaddingLeft + text.layout.getPrimaryHorizontal(3),
                 origin[1] + text.totalPaddingTop + (text.layout.getLineTop(line) + text.layout.getLineBottom(line)) / 2f)
         }, Press.FINGER)
-        val match = onView(withTagValue(equalTo<Any>("native-passage-block-$block")))
+        val matched = onView(withTagValue(equalTo<Any>("native-passage-block-$block")))
+        val match = if (archived) matched.inRoot(isDialog()) else matched
         match.perform(object : ViewAction {
             override fun getConstraints() = allOf(isDisplayed(), isAssignableFrom(TextView::class.java))
             override fun getDescription() = "Long press passage for the native lookup action"
@@ -138,9 +142,14 @@ class VocabularyUiTest {
             if (rotation == android.view.Surface.ROTATION_0) device.setOrientationNatural() else device.setOrientationLeft()
             compose.waitUntil(15_000) { device.displayRotation == rotation }
             val field = compose.onNodeWithTag("vocabulary-meaning").performScrollTo()
-            val bounds = field.fetchSemanticsNode().boundsInWindow
-            assertTrue(device.click(bounds.center.x.toInt(), bounds.center.y.toInt()))
-            compose.waitUntil(10_000) { device.hasObject(By.pkg("com.android.inputmethod.latin")) }
+            field.performClick()
+            compose.waitUntil(10_000) {
+                var shown = false
+                onView(androidx.test.espresso.matcher.ViewMatchers.isRoot()).inRoot(isDialog()).check { view, _ ->
+                    shown = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                }
+                shown
+            }
             field.performTextReplacement("orientation $rotation retained"); field.assertIsDisplayed()
             compose.onNodeWithTag("vocabulary-save").assertIsDisplayed().assertHasClickAction()
             screenshot(if (rotation == 0) "portrait-keyboard" else "landscape-keyboard")
