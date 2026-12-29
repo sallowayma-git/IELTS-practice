@@ -82,6 +82,6 @@ archiving and undo are outside this increment.
 
 ## Scope
 
-Included: category/title filtering, all question types in the curated selection, marks, resume, submission confirmation, per-question answers and existing explanations, history, responsive native layout, versioned within-block passage annotations.
+Included: category/title filtering, all question types in the curated selection, marks, resume, submission confirmation, per-question answers and existing explanations, history, responsive native layout, versioned within-block passage annotations, offline passage/search dictionary lookup and persistent vocabulary with frozen paragraph contexts.
 
-Deferred: AI, writing, listening, vocabulary, desktop synchronization, content import/export, full exam simulation, cross-block selections, question annotations, dictionary lookup, store publishing and release signing. Single-passage accuracy is not converted to an IELTS Band.
+Deferred: AI, writing, listening, desktop synchronization, content import/export, full exam simulation, cross-block selections, question annotations, store publishing and release signing. Single-passage accuracy is not converted to an IELTS Band.
