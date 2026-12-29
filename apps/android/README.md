@@ -1,6 +1,6 @@
 # Android reading practice
 
-The P4-02 candidate is **0.3.0-beta.2 (version code 9)** with persistent mistake review, independent original snapshots and resumable retries. See the [mistake review contract](../../developer/tests/android/MISTAKE_REVIEW.md) and [candidate recovery guide](MISTAKE_RECOVERY.md). The independently accepted P4-01 reading sets remain available under the [set contract](../../developer/tests/android/READING_SETS.md). Physical study-tools acceptance belongs to P4-07.
+The P4-03 candidate is **0.3.0-beta.3 (version code 10)** with an offline ECDICT dictionary and persistent vocabulary collections. Native passage selection opens lookup; the Vocabulary tab provides search, definitions, saved paragraph contexts and editable notes. See the [vocabulary contract](../../developer/tests/android/VOCABULARY.md) and [upgrade and recovery guide](VOCABULARY_RECOVERY.md). The independently accepted reading sets and mistake reviews remain available. Physical study-tools acceptance belongs to P4-07.
 
 The independently accepted internal stable distribution is **0.2.0 (version code 7)**. It
 retains the Debug channel, package ID and authorized preview certificate.
@@ -13,10 +13,10 @@ Use the [backup and recovery guide](RECOVERY.md) for the exercised export,
 preview, replacement, interruption and recovery procedures for this stable artifact.
 
 Settings supports unencrypted learning-data backup export through the system document picker.
-The versioned ZIP retains drafts, immutable history, annotations, frozen content versions, mistakes and review progress;
-it excludes appearance settings. Export verifies the saved bytes before reporting success.
+The versioned ZIP retains drafts, immutable history, annotations, frozen content versions, mistakes, review progress and vocabulary;
+it excludes appearance settings and the rebuildable dictionary. Export verifies the saved bytes before reporting success.
 **Select backup and restore** opens the system picker, validates compatibility and shows backup/local counts.
-A second confirmation completely replaces all ten learning tables; an empty backup clears them.
+A second confirmation completely replaces all eleven learning tables; an empty backup clears them. Legacy formats 1–3 restore empty vocabulary and explicitly warn before confirmation.
 Appearance settings are preserved. Export current data first. Import is limited to a 32 MiB ZIP,
 a 64 KiB manifest and a 32 MiB decompressed payload. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
 
@@ -28,6 +28,7 @@ From the repository root:
 
 ```sh
 python developer/tests/android/convert_reading.py --check
+python developer/tests/android/convert_dictionary.py --check
 python -m unittest discover -s developer/tests/android -p 'test_*.py' -v
 cd apps/android
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
@@ -47,7 +48,7 @@ The minimum device API is 26. Compile and target API are 37. The packaged readin
 
 `app` is the only Android module. `domain` contains serializable content/snapshot models, the independent scorer and a monotonic practice clock. `data` implements `ReadingRepository`, `ReadingSetRepository`, `MistakeReviewRepository`, Room transactions and DataStore display preferences. `ui` uses Compose and a ViewModel/StateFlow. UI code does not access Room directly.
 
-Room schema 4 adds independent mistake sources, entries, review drafts and results, and transactionally backfills existing history. The additive 1-to-2-to-3-to-4 chain preserves every original column and JSON string. Schema 3 introduced separate set drafts and immutable whole-set attempts; schema 2 introduced versioned annotations. Original submission saves history, collects mistakes and removes its draft atomically. Repeated submission returns the original attempt. Review submission is separately idempotent and does not create reading history. Each snapshot retains its content version; packaged-content changes cannot silently change an existing detail. Draft revision checks reject stale replacements.
+Room schema 5 adds independent vocabulary entries and frozen paragraph contexts. The additive 1-to-2-to-3-to-4-to-5 chain preserves every original column and JSON string. Schema 4 introduced independent mistake sources, entries, review drafts and results with deterministic history backfill; schema 3 introduced separate set practice and schema 2 introduced versioned annotations. Original submission saves history, collects mistakes and removes its draft atomically. Repeated submission returns the original attempt. Review submission is separately idempotent and does not create reading history. Each snapshot retains its content version; packaged-content changes cannot silently change an existing detail. Revision checks and restore generations reject stale writes.
 
 Input is reflected immediately and queued for serialized persistence. The saved indicator advances only after Room commits. Leaving or submitting waits for pending saves; failures retain the current input and expose a retry. The timer uses elapsed realtime and excludes background, manual pause and time away from practice. Its accumulated value is persisted with edits and periodically while active.
 

@@ -13,11 +13,14 @@ SET_EXPORT_BASELINES = EXPORT_BASELINES + ("p3-stable",)
 SET_RESTORE_BASELINES = RESTORE_BASELINES + ("p3-stable",)
 MISTAKE_EXPORT_BASELINES = SET_EXPORT_BASELINES + ("p4-beta1",)
 MISTAKE_RESTORE_BASELINES = SET_RESTORE_BASELINES + ("p4-beta1",)
+VOCABULARY_EXPORT_BASELINES = MISTAKE_EXPORT_BASELINES + ("p4-beta2",)
+VOCABULARY_RESTORE_BASELINES = MISTAKE_RESTORE_BASELINES + ("p4-beta2",)
 TABLE_CATEGORIES = {"drafts": "drafts", "attempts": "attempts",
                     "annotation_versions": "annotationVersions", "annotations": "annotations"}
 SET_TABLE_CATEGORIES = dict(TABLE_CATEGORIES, set_drafts="setDrafts", set_attempts="setAttempts")
 from mistake_contract import MISTAKE_TABLE_CATEGORIES, validate_backfill
 ALL_TABLE_CATEGORIES = dict(SET_TABLE_CATEGORIES, **MISTAKE_TABLE_CATEGORIES)
+VOCABULARY_TABLE_CATEGORIES = dict(ALL_TABLE_CATEGORIES, vocabulary_entries="vocabulary")
 TEST_PACKAGE = PACKAGE + ".test"
 DOCUMENTS = "cache/test-documents"
 
@@ -27,10 +30,10 @@ def verify_export(path, snapshot, producer):
     if (manifest.get("applicationId") != PACKAGE or manifest.get("versionName") != producer["version_name"] or
             manifest.get("versionCode") != producer["version_code"]):
         raise ValueError("Archive provenance differs from the actual exporting application")
-    schemas = {2: TABLE_CATEGORIES, 3: SET_TABLE_CATEGORIES, 4: ALL_TABLE_CATEGORIES}
+    schemas = {2: TABLE_CATEGORIES, 3: SET_TABLE_CATEGORIES, 4: ALL_TABLE_CATEGORIES, 5: VOCABULARY_TABLE_CATEGORIES}
     categories = schemas.get(manifest["databaseVersion"])
     if snapshot["room_version"] not in schemas or set(snapshot["tables"]) != set(schemas[snapshot["room_version"]]):
-        raise ValueError("Expected the complete schema-2, schema-3 or schema-4 database")
+        raise ValueError("Expected the complete schema-2, schema-3, schema-4 or schema-5 database")
     if manifest["databaseVersion"] > snapshot["room_version"]:
         raise ValueError("Backup is newer than the compared database")
     for table, category in categories.items():
@@ -39,8 +42,10 @@ def verify_export(path, snapshot, producer):
         actual = sorted(data.get(category, []), key=lambda row: row[TABLE_KEYS[table]])
         if actual != expected:
             raise ValueError("Backup changed persisted columns or raw snapshots: " + table)
-    if snapshot["room_version"] == 4 and manifest["databaseVersion"] < 4:
+    if snapshot["room_version"] >= 4 and manifest["databaseVersion"] < 4:
         validate_backfill(snapshot)
+    if snapshot["room_version"] >= 5 and manifest["databaseVersion"] < 5 and snapshot["tables"]["vocabulary_entries"]["rows"]:
+        raise ValueError("Legacy replacement must clear vocabulary")
     return {"passed": True, "archive_sha256": sha256(path), "payload_sha256": manifest["payloadSha256"],
             "manifest": manifest, "database": snapshot_summary(snapshot)}
 

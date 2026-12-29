@@ -113,7 +113,9 @@ class BackupV2Test {
         assertEquals(1, journal.read()!!.fingerprintVersion)
         journal.begin(RestoreOperationRecord("v2", requireNotNull(fixture().backfillMistakes().version2Fingerprint()), fingerprintVersion = 2))
         assertEquals(2, journal.read()!!.fingerprintVersion)
-        journal.begin(RestoreOperationRecord("new", fixture().fingerprint(), fingerprintVersion = 3))
+        journal.begin(RestoreOperationRecord("v3", requireNotNull(fixture().version3Fingerprint()), fingerprintVersion = 3))
         assertEquals(3, journal.read()!!.fingerprintVersion)
+        journal.begin(RestoreOperationRecord("new", fixture().fingerprint(), fingerprintVersion = 4))
+        assertEquals(4, journal.read()!!.fingerprintVersion)
     }
 }

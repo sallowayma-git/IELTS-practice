@@ -10,6 +10,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.encodeToString
 import org.ielts.evo.android.data.*
 import org.ielts.evo.android.domain.*
 import org.ielts.evo.android.ui.*
@@ -27,6 +28,10 @@ class RestoreProcessTest {
         attempts = emptyList(),
         annotationVersions = fixture.annotationVersions.map { it.copy(createdAt = "2026-12-24T00:00:00Z") },
         annotations = fixture.annotations.map { it.copy(note = "Before restore", revision = it.revision + 1) },
+        vocabulary = fixture.vocabulary.map { row ->
+            val value = EvoJson.decodeFromString<VocabularyEntry>(row.entryJson).copy(note = "Before restore", revision = row.revision + 1)
+            row.copy(revision = value.revision, entryJson = EvoJson.encodeToString(value))
+        },
     ) }
     private fun ready() { signal.writeText(stage) }
     @Test fun seed() = runBlocking {

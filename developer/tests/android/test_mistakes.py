@@ -91,7 +91,7 @@ class MistakeContractTests(unittest.TestCase):
         self.assertEqual((52093198402, 17969632795, 8, 3),
                          tuple(original[k] for k in ("run_id", "artifact_id", "version_code", "room_version")))
         self.assertEqual("74b9fce6006316ea669faeebd82c919d128d07c4", original["source_commit"])
-        self.assertEqual(9, len(baselines()["baselines"]))
+        self.assertTrue({"p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3", "p3-beta4", "p3-beta5", "p3-stable", "p4-beta1"} <= set(baselines()["baselines"]))
 
     def test_missing_device_upgrade_or_receiver_evidence_cannot_pass(self):
         with tempfile.TemporaryDirectory() as temporary:

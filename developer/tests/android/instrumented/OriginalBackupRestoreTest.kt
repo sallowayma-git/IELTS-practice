@@ -23,10 +23,14 @@ class OriginalBackupRestoreTest {
         "p3-beta5" -> "0.2.0-beta.5（6）"
         "p3-stable" -> "0.2.0（7）"
         "p4-beta1" -> "0.3.0-beta.1（8）"
+        "p4-beta2" -> "0.3.0-beta.2（9）"
         else -> error("An original export-capable baseline must be selected")
     }
-    private fun expected() = (if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta1")
-        sixTableFixture() else backupFixture()).backfillMistakes()
+    private fun expected() = when (InstrumentationRegistry.getArguments().getString("upgradeBaseline")) {
+        "p4-beta2" -> tenTableFixture()
+        "p4-beta1" -> sixTableFixture().backfillMistakes()
+        else -> backupFixture().backfillMistakes()
+    }
     private fun waitFor(tag: String) = compose.waitUntil(20_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
@@ -43,6 +47,8 @@ class OriginalBackupRestoreTest {
             val entry = app.mistakes.mistakes.first().first { it.source.attemptId == attempt.id }.entry
             app.mistakes.submit(requireNotNull(app.mistakes.openDraft(entry.id).draft))
             app.mistakes.openDraft(entry.id)
+            val word = org.ielts.evo.android.domain.EvoJson.decodeFromString<org.ielts.evo.android.domain.VocabularyEntry>(elevenTableFixture().vocabulary.single().entryJson)
+            app.vocabulary.collect(word.copy(revision = 0), app.database.operations.generation.value)
         }
         val before = runBlocking { app.backups.capture() }
         assertNotEquals(expected(), before)
@@ -54,6 +60,7 @@ class OriginalBackupRestoreTest {
         selectBackupDocument(device, By.text(Pattern.compile("IELTS-EVO-learning-backup-.*\\.zip")))
         waitFor("restore-preview")
         compose.onNode(hasText("来源版本：$version", substring = true)).assertExists()
+        compose.onNode(hasText("清空本机词汇", substring = true)).assertExists()
         assertEquals(before, runBlocking { app.backups.capture() })
         action("restore-review-confirm"); compose.onNodeWithTag("restore-confirm").performClick()
         compose.waitUntil(20_000) {

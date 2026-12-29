@@ -332,6 +332,26 @@ def main():
             classes += ["org.ielts.evo.android.MistakeRepositoryTest", "org.ielts.evo.android.MistakeMigrationTest",
                         "org.ielts.evo.android.MistakeViewModelTest", "org.ielts.evo.android.MistakeUiTest#independentMistakeResumesMovesBetweenGroupsAndDeletesSeparately"]
             instrument("repository-and-ui", ",".join(classes), expected_tests=93)
+            vocabulary_classes = ["DictionaryRepositoryTest", "VocabularyRepositoryTest", "VocabularyViewModelTest",
+                                  "VocabularyUiTest#collectionEditingSearchAndConfirmedDeletionPersistAcrossRecreation",
+                                  "VocabularyUiTest#nativeLookupWorksInSingleSetHistoryMistakesAndArchivedPassagesWithoutChangingAnswers",
+                                  "VocabularyBackupTest"]
+            instrument("vocabulary-repository-and-ui", ",".join("org.ielts.evo.android." + name for name in vocabulary_classes), expected_tests=12)
+            from upgrade_support import Adb, write_json
+            def snapshot(label):
+                capture = Adb(args.serial, args.output / label / "logs", adb)
+                capture.stop()
+                capture.snapshot(args.output / label / "database")
+                write_json(args.output / label / "capture.json", {"commands": capture.commands})
+                records.append({"name": label, "passed": True})
+            snapshot("vocabulary-roundtrip")
+            archive = subprocess.run([adb, "-s", args.serial, "exec-out", "run-as", PACKAGE,
+                                      "cat", "files/vocabulary-roundtrip.zip"], capture_output=True, check=True, timeout=30)
+            (args.output / "vocabulary-roundtrip.zip").write_bytes(archive.stdout)
+            instrument("vocabulary-persist-seed", "org.ielts.evo.android.VocabularyProcessTest#seed")
+            snapshot("vocabulary-before-restart")
+            instrument("vocabulary-persist-verify", "org.ielts.evo.android.VocabularyProcessTest#verify")
+            snapshot("vocabulary-after-restart")
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
@@ -351,8 +371,10 @@ def main():
                 extra = ("-e", "restoreStage", stage)
                 instrument(f"restore-{stage}-seed", "org.ielts.evo.android.RestoreProcessTest#seed", extra_args=extra)
                 run(f"restore-{stage}-stop-before-stage", "shell", "am", "force-stop", PACKAGE)
+                snapshot(f"vocabulary-restore-{stage}-before")
                 records.append(interrupt_restore(adb, args.serial, args.output, stage, run))
                 instrument(f"restore-{stage}-restart", "org.ielts.evo.android.RestoreProcessTest#verifyRestart", extra_args=extra)
+                snapshot(f"vocabulary-restore-{stage}-after")
         if args.adaptation_profile or args.large_font_only or args.tablet_only:
             instrument("history-management-layout", "org.ielts.evo.android.HistoryUiTest#historyControlsRemainUsable")
             instrument("backup-controls-layout", "org.ielts.evo.android.BackupUiTest#backupControlsRemainUsable")
@@ -360,6 +382,8 @@ def main():
         instrument("set-layout", "org.ielts.evo.android.ReadingSetUiTest#setControlsRemainReachableWithKeyboardRotationDarkAndConfiguredFont",
                    extra_args=("-e", "expectedFontScale", (font if args.adaptation_profile else "2.0" if args.large_font_only else "1.0")))
         instrument("mistake-layout", "org.ielts.evo.android.MistakeUiTest#reviewControlsStayReachableWithRotationKeyboardDarkAndConfiguredFont",
+                   extra_args=("-e", "expectedFontScale", (font if args.adaptation_profile else "2.0" if args.large_font_only else "1.0")))
+        instrument("vocabulary-layout", "org.ielts.evo.android.VocabularyUiTest#vocabularyControlsRemainReachableWithKeyboardRotationDarkAndConfiguredFont",
                    extra_args=("-e", "expectedFontScale", (font if args.adaptation_profile else "2.0" if args.large_font_only else "1.0")))
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True

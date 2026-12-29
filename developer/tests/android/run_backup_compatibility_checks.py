@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import time
 
-from backup_compatibility import MISTAKE_RESTORE_BASELINES as RESTORE_BASELINES, read_export, transfer_export, verify_export
+from backup_compatibility import VOCABULARY_RESTORE_BASELINES as RESTORE_BASELINES, read_export, transfer_export, verify_export
 from upgrade_support import (Adb, PACKAGE, baselines, compare_snapshots, database_snapshot,
                              snapshot_summary, validate_baseline, validate_target, write_json)
 from verify_physical_upgrade_ui import Ui
@@ -105,13 +105,14 @@ def restore_original(args, adb, report):
     report["before"] = snapshot_summary(before)
 
     if export["manifest"]["formatVersion"] > spec["room_version"] - 1:
-        if not all(export["manifest"]["counts"][category] > 0 for category in ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts")):
+        if not all(export["manifest"]["counts"][category] > 0 for category in ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts", "vocabulary")):
             raise ValueError("New-format rejection must exercise real set and review records")
         adb.launch()
         ui.click("设置")
         ui.click("选择备份并恢复", scroll=True)
         Picker(adb).select()
-        message = ("此备份格式或数据库版本不受支持，支持格式 1／数据库 2，以及格式 2／数据库 3。" if receiver == "p4-beta1" else
+        message = ("此备份格式或数据库版本不受支持，支持格式 1／数据库 2、格式 2／数据库 3、格式 3／数据库 4。" if receiver == "p4-beta2" else
+                   "此备份格式或数据库版本不受支持，支持格式 1／数据库 2，以及格式 2／数据库 3。" if receiver == "p4-beta1" else
                    "此备份格式或数据库版本不受支持，当前支持格式 1、数据库 2。")
         ui.nodes(lambda node: message in ui.text(node), scroll=True)
         adb.screenshot(receiver + "-unsupported-format")

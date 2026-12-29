@@ -1,4 +1,24 @@
-# Learning-data backup formats 1, 2 and 3
+# Learning-data backup formats 1, 2, 3 and 4
+
+P4-03 exports **format 4 / database 5** and imports all four formats. It retains
+the ten format-3 categories below and adds `vocabulary`, including an empty
+array when nothing is saved. `counts.vocabulary` equals that array's length.
+Each row preserves `id`, `identity`, `createdAt`, `updatedAt`, `revision` and
+`entryJson`. The exact JSON string contains the word, final saved meaning, note,
+optional dictionary source snapshot, deduplicated paragraph contexts and the
+same identity/timestamp/revision values. UUIDs, normalized duplicate identities,
+source metadata, UTF-16 quote ranges and redundant columns are validated before
+preview. The packaged dictionary is excluded. Replacement and pre-commit readback
+cover all eleven tables; format 4 never queries the dictionary to reconstruct a row.
+
+Formats 1–3 supply empty vocabulary and explicitly warn that restoration clears
+current words and contexts. Their existing set/mistake normalization remains
+unchanged. Journal fingerprint 4 covers eleven categories; frozen fingerprints
+1–3 can classify an operation only with empty vocabulary and their original
+eligibility conditions. Original P3, P4-01 and P4-02 applications reject format 4.
+See the [vocabulary recovery guide](../../../apps/android/VOCABULARY_RECOVERY.md).
+
+The following details document the retained format-3 contract.
 
 P4-02 exports format 3 and imports formats 1, 2 and 3. P4-01 exports format 2 and imports formats 1 and 2. Original P3 and P4-01 applications reject format 3. The exporter writes `application/zip` documents named `IELTS-EVO-learning-backup-<UTC timestamp>-<UUID>.zip`. The filename is a suggestion; the system picker may change it. Compatibility is determined by the manifest, not the filename or the application's version name.
 
