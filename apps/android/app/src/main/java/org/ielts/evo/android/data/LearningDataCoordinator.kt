@@ -22,10 +22,9 @@ class LearningDataCoordinator {
         if (mutableOperation.value == name) mutableOperation.value = null
     }
 
-    suspend fun <T> write(block: suspend () -> T): T {
-        val generation = mutableGeneration.value
+    suspend fun <T> write(expectedGeneration: Long = mutableGeneration.value, block: suspend () -> T): T {
         return writes.withLock {
-            check(generation == mutableGeneration.value) { "Learning data was restored; reopen the record" }
+            check(expectedGeneration == mutableGeneration.value) { "Learning data was restored; reopen the record" }
             block()
         }
     }

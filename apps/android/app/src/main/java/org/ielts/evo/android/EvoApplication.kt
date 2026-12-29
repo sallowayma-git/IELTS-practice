@@ -21,6 +21,8 @@ class EvoApplication : Application() {
     val sets by lazy { org.ielts.evo.android.data.RoomReadingSetRepository.create(this, database, repository) }
     val annotations by lazy { RoomAnnotationRepository(database) }
     val mistakes by lazy { org.ielts.evo.android.data.RoomMistakeReviewRepository(database) }
+    val dictionary by lazy { org.ielts.evo.android.data.AssetDictionaryRepository(this) }
+    val vocabulary by lazy { org.ielts.evo.android.data.RoomVocabularyRepository(database) }
     val preferences by lazy { DisplayPreferences(this) }
     val backups by lazy { RoomBackupRepository(database) }
     val backupExporter by lazy { FileBackupExporter(File(cacheDir, "learning-backup-staging"),

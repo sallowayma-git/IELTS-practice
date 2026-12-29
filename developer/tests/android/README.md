@@ -1,5 +1,19 @@
 # Android verification
 
+P4-03 targets **0.3.0-beta.3 / 10**, Room **5**, backup format **4**. Dispatch
+`verify_vocabulary=true` for **350 device executions over the existing 13
+configurations**, retaining the 309 established executions and adding offline
+dictionary, vocabulary, eleven-category recovery and UI coverage. The gate
+requires six observed restore interruptions with raw database snapshots, two
+vocabulary process restarts, **20 original-APK upgrades**, **12 legacy imports**
+and **10 original-app format-4 rejections**. The independent
+`android-vocabulary-evidence` artifact binds the exact source, APKs, signatures,
+dictionary inventory, raw logs, screenshots, databases and archives. Retention
+is 90 days. See [VOCABULARY.md](VOCABULARY.md) and the
+[upgrade and recovery guide](../../../apps/android/VOCABULARY_RECOVERY.md).
+
+The following P4-02 description records its independently accepted baseline.
+
 P4-02 targets **0.3.0-beta.2 / 9**, Room **4**, backup format **3**. Dispatch
 `verify_mistakes=true` for the complete persistent-review gate: **309 device
 executions over 13 configurations**, six observed restore interruptions, two

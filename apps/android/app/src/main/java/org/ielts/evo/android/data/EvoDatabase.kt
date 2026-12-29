@@ -87,13 +87,14 @@ interface ReadingDao {
 
 @Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class,
     SetDraftEntity::class, SetAttemptEntity::class, MistakeSourceEntity::class, MistakeEntity::class,
-    ReviewDraftEntity::class, ReviewAttemptEntity::class], version = 4, exportSchema = true)
+    ReviewDraftEntity::class, ReviewAttemptEntity::class, VocabularyEntity::class], version = 5, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
     val operations = LearningDataCoordinator()
     abstract fun readingDao(): ReadingDao
     abstract fun annotationDao(): AnnotationDao
     abstract fun readingSetDao(): ReadingSetDao
     abstract fun mistakeReviewDao(): MistakeReviewDao
+    abstract fun vocabularyDao(): VocabularyDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -118,8 +119,15 @@ abstract class EvoDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = MistakeSchema.migrate(db)
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `vocabulary_entries` (`id` TEXT NOT NULL, `identity` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `updatedAt` TEXT NOT NULL, `revision` INTEGER NOT NULL, `entryJson` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vocabulary_entries_identity` ON `vocabulary_entries` (`identity`)")
+            }
+        }
+
         fun open(context: Context): EvoDatabase = Room.databaseBuilder(context, EvoDatabase::class.java, "evo-reading.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
 }

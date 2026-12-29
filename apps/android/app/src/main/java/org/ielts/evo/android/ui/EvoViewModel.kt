@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import org.ielts.evo.android.data.*
 import org.ielts.evo.android.domain.*
 
-enum class Screen { LIBRARY, PRACTICE, HISTORY, REVIEW, MISTAKES, SETTINGS }
+enum class Screen { LIBRARY, PRACTICE, HISTORY, REVIEW, MISTAKES, VOCABULARY, SETTINGS }
 
 data class HistoryManagementState(
     val managing: Boolean = false,

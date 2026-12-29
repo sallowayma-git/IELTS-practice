@@ -20,14 +20,14 @@ class RestoreRepositoryTest {
         val theme = app.preferences.theme.first()
         val original = backupFixture().copy(attempts = emptyList(), annotations = emptyList())
         seedBackupFixture(database, original)
-        val expected = backupFixture()
+        val expected = elevenTableFixture()
         val before = repository.current()
         val result = repository.replace(expected, before.fingerprint)
         assertEquals(expected, RoomBackupRepository(database).capture())
         assertEquals(expected.localState(), result)
         assertEquals(2, database.annotationDao().backupVersions().size)
         assertEquals(theme, app.preferences.theme.first())
-        assertEquals(4, database.openHelper.readableDatabase.version)
+        assertEquals(5, database.openHelper.readableDatabase.version)
         assertEquals(result, repository.replace(expected, result.fingerprint))
     }
     @Test fun emptyBackupClearsEveryLearningTableAndPersistsAfterReopen() = runBlocking {
@@ -36,7 +36,7 @@ class RestoreRepositoryTest {
         app.deleteDatabase(name)
         var database = Room.databaseBuilder(app, EvoDatabase::class.java, name).build()
         try {
-            seedBackupFixture(database)
+            seedBackupFixture(database, elevenTableFixture())
             val repository = RoomBackupRestoreRepository(database)
             repository.replace(BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()), repository.current().fingerprint)
             database.close()
@@ -45,17 +45,17 @@ class RestoreRepositoryTest {
         } finally { database.close(); app.deleteDatabase(name) }
     }
     @Test fun insertFailureRollsBackEveryDeleteAndInsertion() = exercise { database, repository ->
-        val original = backupFixture().copy(attempts = emptyList())
+        val original = elevenTableFixture().copy(attempts = emptyList())
         seedBackupFixture(database, original)
-        database.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_restore BEFORE INSERT ON attempts BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
+        database.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_restore BEFORE INSERT ON vocabulary_entries BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
         var failed = false
-        try { repository.replace(backupFixture(), repository.current().fingerprint) } catch (_: Exception) { failed = true }
+        try { repository.replace(elevenTableFixture(), repository.current().fingerprint) } catch (_: Exception) { failed = true }
         assertTrue(failed)
         assertEquals(original, RoomBackupRepository(database).capture())
         assertEquals(0L, database.operations.generation.value)
         database.openHelper.writableDatabase.execSQL("DROP TRIGGER reject_restore")
-        repository.replace(backupFixture(), repository.current().fingerprint)
-        assertEquals(backupFixture(), RoomBackupRepository(database).capture())
+        repository.replace(elevenTableFixture(), repository.current().fingerprint)
+        assertEquals(elevenTableFixture(), RoomBackupRepository(database).capture())
     }
     @Test fun changedPreviewAndInvalidSnapshotNeverOverwriteLocalRecords() = exercise { database, repository ->
         seedBackupFixture(database)
@@ -63,7 +63,7 @@ class RestoreRepositoryTest {
         database.readingDao().deleteAttempts(listOf("attempt-1"))
         val current = RoomBackupRepository(database).capture()
         var stale: StaleRestorePreview? = null
-        try { repository.replace(backupFixture(), preview.fingerprint) } catch (error: StaleRestorePreview) { stale = error }
+        try { repository.replace(elevenTableFixture(), preview.fingerprint) } catch (error: StaleRestorePreview) { stale = error }
         assertEquals(current.localState(), stale?.current)
         try { repository.replace(backupFixture().copy(annotationVersions = emptyList()), repository.current().fingerprint)
             fail("Missing relation must fail") } catch (_: IllegalArgumentException) { }

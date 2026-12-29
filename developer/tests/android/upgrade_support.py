@@ -12,14 +12,14 @@ import time
 
 from build_info import PACKAGE, PREVIEW_CERTIFICATE, apk_manifest, certificate, sha256
 from collect_physical_evidence import png_dimensions, validate_build
-from run_device_checks import instrumentation_passed
+from run_device_checks import instrumentation_passed, prepare_emulator_window
 
 COMPONENT = PACKAGE + "/org.ielts.evo.android.MainActivity"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
 TABLE_KEYS = {"drafts": "assetId", "attempts": "id", "annotation_versions": "id", "annotations": "id", "set_drafts": "setId", "set_attempts": "id",
-              "mistake_sources": "id", "mistakes": "id", "review_drafts": "mistakeId", "review_attempts": "id"}
+              "mistake_sources": "id", "mistakes": "id", "review_drafts": "mistakeId", "review_attempts": "id", "vocabulary_entries": "id"}
 ROOM_IDENTITIES = {1: "beae3698320df9dd1e1c4fbbd0b65217", 2: "fa6cd4a16a29f7974c7ab37b5dbc7b8b", 3: "7b3d393a56707134e7be8c27e09e61a9",
-                   4: "1c8770256c902348d89bc92d3073b334"}
+                   4: "1c8770256c902348d89bc92d3073b334", 5: "ec20a752ed9606f1ee248c511b4468e4"}
 DATA_FILES = ("databases/evo-reading.db", "databases/evo-reading.db-wal", "databases/evo-reading.db-shm",
               "files/datastore/display.preferences_pb")
 
@@ -86,7 +86,7 @@ def database_snapshot(directory):
                 raise ValueError("Unexpected Room version or schema identity")
             tables = {}
             names = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            required = list(TABLE_KEYS)[:{1: 2, 2: 4, 3: 6, 4: 10}[version]]
+            required = list(TABLE_KEYS)[:{1: 2, 2: 4, 3: 6, 4: 10, 5: 11}[version]]
             if not set(required).issubset(names):
                 raise ValueError("Database snapshot is missing required tables")
             for table in required:
@@ -118,9 +118,11 @@ def compare_snapshots(before, after, target_version=2):
     if target_version >= 3 and before["room_version"] < 3:
         if any(after["tables"].get(table, {}).get("rows") != [] for table in ("set_drafts", "set_attempts")):
             raise ValueError("Room migration must create empty set tables")
-    if target_version == 4 and before["room_version"] < 4:
+    if target_version >= 4 and before["room_version"] < 4:
         from mistake_contract import validate_backfill
         validate_backfill(after)
+    if target_version >= 5 and before["room_version"] < 5 and after["tables"].get("vocabulary_entries", {}).get("rows") != []:
+        raise ValueError("Room migration must create an empty vocabulary table")
     if before["preferences_sha256"] != after["preferences_sha256"]:
         raise ValueError("Upgrade changed display preferences")
     return {"passed": True, "before": snapshot_summary(before), "after": snapshot_summary(after)}
@@ -169,6 +171,12 @@ class Adb:
         self.run("force-stop", "shell", "am", "force-stop", PACKAGE)
         if self.run("verify-stopped", "shell", "pidof", PACKAGE, missing=True):
             raise ValueError("Application must be stopped for a consistent snapshot")
+
+    def prepare_window(self, sdk):
+        record = {}
+        prepare_emulator_window(self.run, sdk, record)
+        self.stop()
+        return record
 
     def snapshot(self, directory):
         if self.run("snapshot-stopped", "shell", "pidof", PACKAGE, missing=True):

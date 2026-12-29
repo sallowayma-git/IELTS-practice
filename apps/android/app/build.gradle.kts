@@ -13,8 +13,8 @@ android {
         applicationId = "org.ielts.evo.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.3.0-beta.2"
+        versionCode = 10
+        versionName = "0.3.0-beta.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -39,6 +39,8 @@ android {
         }
     }
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    // AAPT expands .gz assets automatically. Keep this verified gzip stream opaque.
+    androidResources { noCompress += "pack" }
     lint { abortOnError = true; warningsAsErrors = false }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

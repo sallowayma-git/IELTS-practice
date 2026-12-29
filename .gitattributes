@@ -1,4 +1,11 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.jar binary
+*.gz binary
+*.pack binary
+*.pack binary
 developer/tests/android/upstream/* -text
+developer/tests/android/upstream/dictionary/* -text
+developer/tests/android/upstream/dictionary/README.md -diff
+developer/tests/android/upstream/dictionary/* -text
+developer/tests/android/upstream/dictionary/README.md -diff

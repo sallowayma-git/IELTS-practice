@@ -21,3 +21,13 @@ commercial redistribution beyond the rights granted by their owners.
 The Android implementation uses Kotlin, AndroidX, Jetpack Compose, Room and
 other dependencies declared in `apps/android/gradle/libs.versions.toml`.
 Their respective licenses continue to apply.
+
+## ECDICT offline dictionary
+
+Android vocabulary lookup includes the complete basic ECDICT database at
+`39cfb9672c0906b63569e0453c2e6abfb9ab182a` from
+https://github.com/skywind3000/ECDICT. Its MIT declaration, copyright notice,
+original README and compressed CSV are retained in
+`developer/tests/android/upstream/dictionary/`; the full license is also bundled
+in the APK as `licenses/ECDICT-MIT.txt`. See the Android vocabulary contract for
+source checksums, provenance, coverage and conversion details.

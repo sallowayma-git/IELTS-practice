@@ -46,6 +46,7 @@ class AnnotationTextView(context: Context) : TextView(context) {
     var boundKey: String? = null
     var rendered: Any? = null
     var onAnnotate: ((Int, Int) -> Unit)? = null
+    var onLookup: ((Int, Int) -> Unit)? = null
     private var selectionMode: ActionMode? = null
 
     init {
@@ -56,17 +57,19 @@ class AnnotationTextView(context: Context) : TextView(context) {
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 selectionMode = mode
                 menu.add(Menu.NONE, ANNOTATE, Menu.NONE, "添加批注").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+                menu.add(Menu.NONE, LOOKUP, Menu.NONE, "查词").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
                 return true
             }
             override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
                 menu.findItem(ANNOTATE)?.isEnabled = onAnnotate != null && selectionStart != selectionEnd
+                menu.findItem(LOOKUP)?.isEnabled = onLookup != null && selectionStart != selectionEnd
                 return true
             }
             override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-                if (item.itemId != ANNOTATE) return false
+                if (item.itemId != ANNOTATE && item.itemId != LOOKUP) return false
                 val start = selectionStart
                 val end = selectionEnd
-                onAnnotate?.invoke(start, end)
+                (if (item.itemId == LOOKUP) onLookup else onAnnotate)?.invoke(start, end)
                 mode.finish()
                 return true
             }
@@ -81,9 +84,10 @@ class AnnotationTextView(context: Context) : TextView(context) {
         boundKey = null
         rendered = null
         onAnnotate = null
+        onLookup = null
     }
 
-    companion object { private const val ANNOTATE = 0x45564f }
+    companion object { private const val ANNOTATE = 0x45564f; private const val LOOKUP = 0x455650 }
 }
 
 private data class PassageTextStyle(
@@ -93,6 +97,7 @@ private data class PassageTextStyle(
 
 @Composable
 fun AnnotatedPassagePane(asset: ReadingAsset, list: LazyListState, model: AnnotationViewModel, modifier: Modifier = Modifier, archived: Boolean = false) {
+    val vocabulary = LocalVocabulary.current
     val state by model.state.collectAsStateWithLifecycle()
     val versionId = remember(asset) { AnnotationContent.versionId(asset) }
     val notes = if (state.versionId == versionId) state.annotations else emptyList()
@@ -142,6 +147,7 @@ fun AnnotatedPassagePane(asset: ReadingAsset, list: LazyListState, model: Annota
                         views[index] = view
                         view.onAnnotate = if (state.loaded && !state.busy && state.versionId == versionId)
                             { start, end -> model.select(asset, index, start, end) } else null
+                        view.onLookup = vocabulary?.let { vm -> { start, end -> vm.select(asset, index, start, end) } }
                         if (view.rendered != style) {
                             val selectionStart = view.selectionStart
                             val selectionEnd = view.selectionEnd

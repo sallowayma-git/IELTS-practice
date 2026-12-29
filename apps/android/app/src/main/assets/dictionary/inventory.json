@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "sourceRepository": "skywind3000/ECDICT",
+  "sourceCommit": "39cfb9672c0906b63569e0453c2e6abfb9ab182a",
+  "sourcePath": "ecdict.csv",
+  "sourceSha256": "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc",
+  "sourceBytes": 66009548,
+  "license": "MIT",
+  "databaseSha256": "f404b6d8528637b9707110dd210ad4c19977c8d6134e0509cf7fa6c03c7d7cec",
+  "databaseBytes": 74633216,
+  "compressedSha256": "e9363235597655c87b854a989ccc4833108152ef21e91ccf369d4c08eed891ec",
+  "sqliteVersion": "3.53.1",
+  "rows": 770611,
+  "withChinese": 770238,
+  "withEnglish": 160884,
+  "withPhonetic": 218065,
+  "unavailableAliasTargets": 1371,
+  "aliases": 57246,
+  "entriesSha256": "fd78833c6a8de19cdbd956d025c573226e3fb2e0c1bb5cb752d264832b4b4f5a",
+  "aliasesSha256": "855f29c02825d7de88ef0fc3bec91ab7b91d3e4e78edcf4a157099258a9a4230"
+}

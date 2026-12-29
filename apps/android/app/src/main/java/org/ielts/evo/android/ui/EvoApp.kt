@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: BackupViewModel, restores: RestoreViewModel,
-    mistakes: MistakeReviewViewModel? = null) {
+    mistakes: MistakeReviewViewModel? = null, vocabulary: VocabularyViewModel? = null) {
     val state by model.state.collectAsStateWithLifecycle()
     val backupState by backups.state.collectAsStateWithLifecycle()
     val restoreState by restores.state.collectAsStateWithLifecycle()
@@ -34,6 +34,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
         keyboard?.hide()
     }
     EvoTheme(state.theme) {
+      CompositionLocalProvider(LocalVocabulary provides vocabulary) {
         BackHandler(enabled = state.screen != Screen.LIBRARY) {
             if (!backupState.busy && !restoreState.busy) {
                 if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.back { model.navigate(Screen.LIBRARY) }
@@ -43,11 +44,12 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
         Scaffold(
             modifier = Modifier.fillMaxSize().imePadding(),
             bottomBar = {
-                if (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.SETTINGS) ||
+                if (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.VOCABULARY, Screen.SETTINGS) ||
                     (state.screen == Screen.MISTAKES && mistakeState?.screen == MistakeScreen.LIST)) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         (listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录") +
-                            (if (mistakes != null) listOf(Screen.MISTAKES to "错题") else emptyList()) + (Screen.SETTINGS to "设置")).forEach { (screen, label) ->
+                            (if (mistakes != null) listOf(Screen.MISTAKES to "错题") else emptyList()) +
+                            (if (vocabulary != null) listOf(Screen.VOCABULARY to "词汇") else emptyList()) + (Screen.SETTINGS to "设置")).forEach { (screen, label) ->
                             NavigationBarItem(selected = state.screen == screen, onClick = {
                                 if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.leave { model.navigate(screen) }
                                 else model.navigate(screen)
@@ -73,6 +75,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                         Screen.HISTORY -> HistoryScreen(state, model)
                         Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview) }
                         Screen.MISTAKES -> if (mistakes != null && mistakeState != null) MistakeScreenContent(mistakeState, mistakes, annotations)
+                        Screen.VOCABULARY -> if (vocabulary != null) VocabularyScreen(vocabulary)
                         Screen.SETTINGS -> SettingsScreen(state, model, backups, restores)
                     }
                 }
@@ -80,6 +83,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
             }
         }
         AnnotationDialogs(annotations)
+        vocabulary?.let { VocabularyDialogs(it) }
         if (restoreState.interrupted) AlertDialog(onDismissRequest = restores::acknowledgeInterruption,
             title = { Text("上次恢复结果") }, text = { Text(restoreState.message.orEmpty()) },
             confirmButton = { TextButton(onClick = { restores.acknowledgeInterruption(); model.navigate(Screen.SETTINGS) }) { Text("前往备份设置") } })
@@ -90,5 +94,6 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
             AlertDialog(onDismissRequest = model::dismissError, title = { Text("暂时无法完成") }, text = { Text(error) },
                 confirmButton = { TextButton(onClick = model::dismissError) { Text("知道了") } })
         }
+      }
     }
 }
