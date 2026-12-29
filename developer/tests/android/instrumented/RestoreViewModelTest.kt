@@ -108,7 +108,7 @@ class RestoreViewModelTest {
             val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
             val after = backupFixture().localState()
             repo.current = if (committed) after else before
-            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 3)
+            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 4)
             val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle(mapOf("restorePending" to true)))
             store.put("restart-$committed", restarted); runCurrent()
             assertTrue(restarted.state.value.message!!.contains(if (committed) "完整一致" else "未提交"))

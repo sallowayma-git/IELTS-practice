@@ -26,7 +26,7 @@ fun BackupControls(model: BackupViewModel, restores: RestoreViewModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().testTag("backup-section")) {
         Text("学习数据备份", style = MaterialTheme.typography.titleMedium)
-        Text("导出或完整恢复单篇与套题草稿、练习历史、批注、文章版本、错题及重练记录，不包含外观设置。备份文件未加密，请保存到可信位置。恢复前可预览数量和兼容性，确认后将覆盖本机学习数据。新备份需要支持错题复习的应用版本。",
+        Text("导出或完整恢复单篇与套题草稿、练习历史、批注、文章版本、错题、重练记录及词汇本，不包含外观设置和内置词典。备份文件未加密，请保存到可信位置。恢复前可预览数量和兼容性，确认后将覆盖本机学习数据。新备份需要支持词汇本的应用版本。",
             style = MaterialTheme.typography.bodyMedium)
         Button(onClick = model::start, enabled = !state.busy && !restoreState.busy, modifier = Modifier.testTag("backup-export")) {
             Text(if (state.phase == BackupPhase.FAILED) "重新导出备份" else "导出备份")

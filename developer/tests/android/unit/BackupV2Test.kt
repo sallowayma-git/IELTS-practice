@@ -62,7 +62,7 @@ class BackupV2Test {
         val file = File(directory, "export.zip")
         val original = fixture()
         val manifest = BackupArchive.write(file, original, "2026-12-27T02:00:00Z", appId, "0.3.0-beta.1", 8)
-        assertEquals(3, manifest.formatVersion); assertEquals(4, manifest.databaseVersion)
+        assertEquals(4, manifest.formatVersion); assertEquals(5, manifest.databaseVersion)
         assertEquals(BackupCounts(1, 1, 2, 1, 1, 1), manifest.counts)
         val importer = FileBackupImporter(File(directory, "staging"), BackupSource { file.inputStream() }, appId)
         val prepared = importer.prepare("source")

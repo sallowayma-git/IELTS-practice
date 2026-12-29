@@ -24,6 +24,8 @@ class RoomBackupRestoreRepository(private val database: EvoDatabase) : BackupRes
             val annotations = database.annotationDao()
             val sets = database.readingSetDao()
             val mistakes = database.mistakeReviewDao()
+            val vocabulary = database.vocabularyDao()
+            vocabulary.clear()
             mistakes.clearAttempts(); mistakes.clearDrafts(); mistakes.clearEntries(); mistakes.clearSources()
             annotations.clearAnnotations()
             annotations.clearVersions()
@@ -41,6 +43,7 @@ class RoomBackupRestoreRepository(private val database: EvoDatabase) : BackupRes
             canonical.mistakes.forEach { mistakes.insertEntry(MistakeEntity(it.id, it.sourceId, it.entryJson)) }
             canonical.reviewDrafts.forEach { mistakes.insertDraft(ReviewDraftEntity(it.mistakeId, it.draftId, it.revision, it.updatedAt, it.draftJson)) }
             canonical.reviewAttempts.forEach { mistakes.insertAttempt(ReviewAttemptEntity(it.id, it.mistakeId, it.sequence, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
+            canonical.vocabulary.forEach { vocabulary.insert(VocabularyEntity(it.id, it.identity, it.createdAt, it.updatedAt, it.revision, it.entryJson)) }
             val actual = backups.capture()
             check(actual == canonical) { "Restore readback did not match the validated snapshot" }
             actual.localState()

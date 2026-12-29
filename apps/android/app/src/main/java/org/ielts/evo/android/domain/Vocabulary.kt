@@ -57,7 +57,7 @@ data class VocabularyContextSnapshot(
 @Serializable
 data class VocabularyEntry(
     val id: String, val word: String, val meaning: String, val note: String,
-    val dictionary: DictionaryEntry?, val contexts: List<VocabularyContextSnapshot>,
+    val dictionary: DictionaryEntry? = null, val contexts: List<VocabularyContextSnapshot> = emptyList(),
     val createdAt: String, val updatedAt: String, val revision: Long = 0,
 ) {
     val identity: String get() = VocabularyText.identity(word, meaning)

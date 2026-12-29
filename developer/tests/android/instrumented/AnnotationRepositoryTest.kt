@@ -25,7 +25,7 @@ class AnnotationRepositoryTest {
 
     @Test fun overlappingAnnotationsAreDurableUniqueAndRejectStaleChanges() = runBlocking {
         val name = "annotations-${UUID.randomUUID()}.db"
-        var db = Room.databaseBuilder(context, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).build()
+        var db = Room.databaseBuilder(context, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5).build()
         try {
             var repo = RoomAnnotationRepository(db)
             val asset = asset()
@@ -42,7 +42,7 @@ class AnnotationRepositoryTest {
             try { repo.update(first, "stale"); fail("Stale update accepted") } catch (_: IllegalArgumentException) { }
             try { repo.delete(first); fail("Stale deletion accepted") } catch (_: IllegalArgumentException) { }
             db.close()
-            db = Room.databaseBuilder(context, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).build()
+            db = Room.databaseBuilder(context, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5).build()
             repo = RoomAnnotationRepository(db)
             assertEquals(listOf(edited, overlap, repeated), repo.annotations(version).first())
             assertEquals(asset, repo.versionAsset(version))
@@ -101,7 +101,7 @@ class AnnotationRepositoryTest {
             close()
         }
         migration.runMigrationsAndValidate(name, 2, true, EvoDatabase.MIGRATION_1_2).close()
-        val db = Room.databaseBuilder(context, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4).build()
+        val db = Room.databaseBuilder(context, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_1_2, EvoDatabase.MIGRATION_2_3, EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5).build()
         try {
             assertEquals(DraftEntity(asset.id, draft.id, draft.revision, draft.startedAt, draftJson, assetJson), db.readingDao().draft(asset.id))
             assertEquals(AttemptEntity(attempt.id, asset.id, asset.title, attempt.submittedAt, attempt.score.correct, attempt.score.total, draft.durationMs, attemptJson), db.readingDao().attempt(attempt.id))

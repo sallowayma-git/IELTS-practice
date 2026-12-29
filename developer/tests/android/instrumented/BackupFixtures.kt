@@ -21,7 +21,20 @@ internal suspend fun seedBackupFixture(database: EvoDatabase, data: BackupSnapsh
         data.mistakes.forEach { database.mistakeReviewDao().insertEntry(MistakeEntity(it.id, it.sourceId, it.entryJson)) }
         data.reviewDrafts.forEach { database.mistakeReviewDao().insertDraft(ReviewDraftEntity(it.mistakeId, it.draftId, it.revision, it.updatedAt, it.draftJson)) }
         data.reviewAttempts.forEach { database.mistakeReviewDao().insertAttempt(ReviewAttemptEntity(it.id, it.mistakeId, it.sequence, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
+        data.vocabulary.forEach { database.vocabularyDao().insert(VocabularyEntity(it.id, it.identity, it.createdAt, it.updatedAt, it.revision, it.entryJson)) }
     }
+}
+
+/** Independent paragraph snapshots and verbatim JSON in the eleventh category. */
+internal fun elevenTableFixture(): BackupSnapshot {
+    val base = tenTableFixture()
+    val source = EvoJson.decodeFromString<ReadingAsset>(base.annotationVersions.first().assetJson)
+    val asset = source.copy(source = source.source.copy(sha256 = "a".repeat(64)))
+    val entry = VocabularyEntry("86cf6680-b282-493f-9b8b-65255aecf35e", "fixture", "收藏释义 😀", "保留笔记",
+        contexts = listOf(VocabularyContextSnapshot.capture(asset, 0, 0, 4)),
+        createdAt = "2026-12-29T00:00:00Z", updatedAt = "2026-12-29T00:01:00Z", revision = 7)
+    return base.copy(vocabulary = listOf(BackupVocabulary(entry.id, entry.identity, entry.createdAt,
+        entry.updatedAt, entry.revision, "\n " + EvoJson.encodeToString(entry) + " \n"))).canonical().also { it.validate() }
 }
 
 internal fun sixTableFixture(): BackupSnapshot {

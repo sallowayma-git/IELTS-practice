@@ -25,7 +25,7 @@ class FileRestoreJournal(private val file: File) : RestoreJournal {
         if (!file.exists()) null else {
             check(file.length() <= 4096)
             EvoJson.decodeFromString<RestoreOperationRecord>(file.readText()).also {
-                require(it.fingerprintVersion in 1..3)
+                require(it.fingerprintVersion in 1..4)
                 require(it.id.isNotBlank() && listOfNotNull(it.before, it.after).all { value -> value.matches(Regex("[0-9a-f]{64}")) })
             }
         }
