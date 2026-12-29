@@ -109,7 +109,7 @@ def build(check=False):
             raise ValueError("Incorrect dictionary inventory")
         if check:
             inventory = json.loads((ASSETS / "inventory.json").read_text(encoding="utf-8"))
-            packed = (ASSETS / "ecdict.db.gz").read_bytes()
+            packed = (ASSETS / "ecdict.pack").read_bytes()
             binary = gzip.decompress(packed)
             expected = dict(sourceCommit=COMMIT, sourceSha256=SOURCE_SHA256, sourceBytes=SOURCE_BYTES,
                             schemaVersion=1, **counts)
@@ -133,7 +133,7 @@ def build(check=False):
                          license="MIT", databaseSha256=sha256(binary), databaseBytes=len(binary),
                          compressedSha256=sha256(packed), sqliteVersion=sqlite3.sqlite_version, **counts)
         ASSETS.mkdir(parents=True, exist_ok=True)
-        (ASSETS / "ecdict.db.gz").write_bytes(packed)
+        (ASSETS / "ecdict.pack").write_bytes(packed)
         (ASSETS / "inventory.json").write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         return inventory
 

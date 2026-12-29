@@ -56,7 +56,7 @@ class AssetDictionaryRepository(
             if (!target.isFile || target.length() != bytes || fileHash(target) != digest) {
                 if (target.exists()) check(target.delete())
                 val actual = MessageDigest.getInstance("SHA-256")
-                GZIPInputStream(resource("ecdict.db.gz")).use { input -> staged.outputStream().use { output ->
+                GZIPInputStream(resource("ecdict.pack")).use { input -> staged.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var total = 0L
                     while (true) {

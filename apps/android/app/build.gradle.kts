@@ -39,6 +39,8 @@ android {
         }
     }
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    // AAPT expands .gz assets automatically. Keep this verified gzip stream opaque.
+    androidResources { noCompress += "pack" }
     lint { abortOnError = true; warningsAsErrors = false }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

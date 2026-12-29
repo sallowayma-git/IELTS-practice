@@ -40,7 +40,7 @@ class DictionaryRepositoryTest {
         AssetDictionaryRepository(directory) { name ->
             when {
                 mode == 0 -> throw FileNotFoundException("injected missing asset")
-                mode == 1 && name.endsWith(".gz") -> ByteArrayInputStream("damaged".toByteArray())
+                mode == 1 && name.endsWith(".pack") -> ByteArrayInputStream("damaged".toByteArray())
                 else -> resource(name)
             }
         }.use { repository ->

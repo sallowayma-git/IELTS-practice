@@ -183,7 +183,7 @@ def dictionary_evidence(apk):
     require(len(source) == SOURCE_BYTES and hashlib.sha256(source).hexdigest() == SOURCE_SHA256, "Pinned dictionary source differs")
     with zipfile.ZipFile(apk) as archive:
         inventory = json.loads(archive.read("assets/dictionary/inventory.json"))
-        compressed = archive.read("assets/dictionary/ecdict.db.gz")
+        compressed = archive.read("assets/dictionary/ecdict.pack")
         require(archive.read("assets/licenses/ECDICT-MIT.txt") == Path(__file__).with_name("upstream").joinpath("dictionary/LICENSE").read_bytes(), "Packaged dictionary license changed")
     payload = gzip.decompress(compressed)
     require(inventory["sourceCommit"] == COMMIT and inventory["sourceSha256"] == SOURCE_SHA256, "Dictionary source metadata differs")
