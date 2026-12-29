@@ -27,7 +27,7 @@ class VocabularyRepositoryTest {
         val base = elevenTableFixture()
         val source = EvoJson.decodeFromString<VocabularyEntry>(base.vocabulary.single().entryJson).contexts.single()
         val first = repository.collect(entry().copy(contexts = listOf(source)), 0)
-        val duplicate = entry().copy(word = " EXAMPLE ", meaning = "\u0085\u00a0释义\u3000", note = "不得覆盖", contexts = listOf(source))
+        val duplicate = entry().copy(word = "\u0085 EXAMPLE \u3000", meaning = "\u0085\u00a0释义\u3000", note = "不得覆盖", contexts = listOf(source))
         assertEquals(first, repository.collect(duplicate, 0))
         val another = source.copy(start = source.start + 1, quote = source.quote.substring(1))
         val merged = repository.collect(duplicate.copy(contexts = listOf(another)), 0)

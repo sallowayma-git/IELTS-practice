@@ -17,6 +17,7 @@ class VocabularyTest {
         assertNotEquals(entry().identity, entry().copy(meaning = "n. 研究").identity)
         assertNotEquals(VocabularyText.word("re-sign"), VocabularyText.word("resign"))
         assertEquals("café", VocabularyText.word(" CAFE\u0301 "))
+        assertEquals("café", VocabularyText.word("\u0085CAFE\u0301\u3000"))
         assertNotEquals(VocabularyText.identity("a:b", "c"), VocabularyText.identity("a", "b:c"))
     }
     @Test fun dictionaryLinesRetainCommasAndIndependentLanguages() {

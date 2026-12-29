@@ -11,7 +11,8 @@ object VocabularyText {
     // Android's ICU regex engine does not implement the JVM (?U) flag. Freeze
     // Unicode White_Space explicitly so every supported API uses the same key.
     private val definitionWhitespace = Regex("[\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
-    fun word(value: String) = Normalizer.normalize(value, Normalizer.Form.NFC).trim().lowercase(Locale.ROOT)
+    fun word(value: String) = Normalizer.normalize(value, Normalizer.Form.NFC)
+        .trim { it.isWhitespace() || it == '\u0085' }.lowercase(Locale.ROOT)
     fun meaning(value: String) = Normalizer.normalize(value, Normalizer.Form.NFC).replace(definitionWhitespace, " ").trim()
     fun identity(word: String, meaning: String) = EvoJson.encodeToString(listOf(word(word), meaning(meaning)))
 }
