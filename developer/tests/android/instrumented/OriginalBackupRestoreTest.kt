@@ -24,9 +24,11 @@ class OriginalBackupRestoreTest {
         "p3-stable" -> "0.2.0（7）"
         "p4-beta1" -> "0.3.0-beta.1（8）"
         "p4-beta2" -> "0.3.0-beta.2（9）"
+        "p4-beta3" -> "0.3.0-beta.3（10）"
         else -> error("An original export-capable baseline must be selected")
     }
     private fun expected() = when (InstrumentationRegistry.getArguments().getString("upgradeBaseline")) {
+        "p4-beta3" -> elevenTableFixture()
         "p4-beta2" -> tenTableFixture()
         "p4-beta1" -> sixTableFixture().backfillMistakes()
         else -> backupFixture().backfillMistakes()
@@ -48,7 +50,11 @@ class OriginalBackupRestoreTest {
             app.mistakes.submit(requireNotNull(app.mistakes.openDraft(entry.id).draft))
             app.mistakes.openDraft(entry.id)
             val word = org.ielts.evo.android.domain.EvoJson.decodeFromString<org.ielts.evo.android.domain.VocabularyEntry>(elevenTableFixture().vocabulary.single().entryJson)
-            app.vocabulary.collect(word.copy(revision = 0), app.database.operations.generation.value)
+            val selected = app.vocabulary.collect(word.copy(revision = 0), app.database.operations.generation.value)
+            val generation = app.database.operations.generation.value
+            val draft = app.dictation.create(listOf(selected), dictationTestVoice, null, generation).heard(dictationTestVoice)
+            app.dictation.save(draft, generation); app.dictation.submit(draft, true, generation)
+            app.dictation.create(listOf(selected), dictationTestVoice, null, generation)
         }
         val before = runBlocking { app.backups.capture() }
         assertNotEquals(expected(), before)
@@ -60,9 +66,13 @@ class OriginalBackupRestoreTest {
         selectBackupDocument(device, By.text(Pattern.compile("IELTS-EVO-learning-backup-.*\\.zip")))
         waitFor("restore-preview")
         compose.onNode(hasText("来源版本：$version", substring = true)).assertExists()
-        compose.onNode(hasText("清空本机词汇", substring = true)).assertExists()
+        if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") != "p4-beta3")
+            compose.onNode(hasText("清空本机词汇", substring = true)).assertExists()
+        compose.onNode(hasText("清空本机全部听写", substring = true)).assertExists()
         assertEquals(before, runBlocking { app.backups.capture() })
-        action("restore-review-confirm"); compose.onNodeWithTag("restore-confirm").performClick()
+        action("restore-review-confirm")
+        compose.onNode(hasText("本机全部听写草稿和结果将清空", substring = true)).assertExists()
+        compose.onNodeWithTag("restore-confirm").performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("restore-status") and hasText("已完整恢复", substring = true))
                 .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()

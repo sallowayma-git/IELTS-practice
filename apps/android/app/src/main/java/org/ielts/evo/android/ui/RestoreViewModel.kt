@@ -82,7 +82,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
         reading = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 beforeRestore()
-                journal.begin(RestoreOperationRecord(UUID.randomUUID().toString(), repository.current().fingerprint, fingerprintVersion = 4))
+                journal.begin(RestoreOperationRecord(UUID.randomUUID().toString(), repository.current().fingerprint, fingerprintVersion = 5))
                 val backup = importer.prepare(source)
                 prepared = backup
                 val current = repository.current()
@@ -129,7 +129,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
                     beforeRestore()
                     importer.verify(backup)
                     val target = withContext(snapshotDispatcher) { backup.snapshot.fingerprint() }
-                    journal.begin(RestoreOperationRecord(backup.id, preview.local.fingerprint, target, fingerprintVersion = 4))
+                    journal.begin(RestoreOperationRecord(backup.id, preview.local.fingerprint, target, fingerprintVersion = 5))
                     repository.replace(backup.snapshot, preview.local.fingerprint)
                     committed = true
                     afterRestore()

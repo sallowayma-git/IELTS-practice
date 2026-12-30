@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independently inspect an exported v1/v2/v3/v4 archive without printing learning data."""
+"""Independently inspect an exported v1-v5 archive without printing learning data."""
 import argparse
 import hashlib
 import json
@@ -14,7 +14,7 @@ def verify_archive(path):
             raise ValueError("Unexpected archive entries")
         manifest = json.loads(archive.read("manifest.json"))
         payload = archive.read("learning-data.json")
-    if (manifest.get("format") != "evo-learning-backup" or (manifest.get("formatVersion"), manifest.get("databaseVersion")) not in {(1, 2), (2, 3), (3, 4), (4, 5)}):
+    if (manifest.get("format") != "evo-learning-backup" or (manifest.get("formatVersion"), manifest.get("databaseVersion")) not in {(1, 2), (2, 3), (3, 4), (4, 5), (5, 6)}):
         raise ValueError("Unsupported backup format")
     if hashlib.sha256(payload).hexdigest() != manifest.get("payloadSha256"):
         raise ValueError("Payload digest mismatch")
@@ -24,8 +24,10 @@ def verify_archive(path):
         expected |= {"setDrafts", "setAttempts"}
     if manifest["formatVersion"] >= 3:
         expected |= {"mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts"}
-    if manifest["formatVersion"] == 4:
+    if manifest["formatVersion"] >= 4:
         expected.add("vocabulary")
+    if manifest["formatVersion"] >= 5:
+        expected |= {"dictationDrafts", "dictationAttempts"}
     if set(data) != expected or set(manifest.get("counts", {})) != expected:
         raise ValueError("Unexpected learning-data categories")
     for name, rows in data.items():
@@ -48,9 +50,12 @@ def verify_archive(path):
     if manifest["formatVersion"] >= 3:
         from mistake_contract import validate_mistakes
         validate_mistakes(data)
-    if manifest["formatVersion"] == 4:
+    if manifest["formatVersion"] >= 4:
         from vocabulary_contract import validate_vocabulary
         validate_vocabulary(data["vocabulary"])
+    if manifest["formatVersion"] >= 5:
+        from dictation_contract import validate_dictation
+        validate_dictation(data)
     return manifest, data
 
 

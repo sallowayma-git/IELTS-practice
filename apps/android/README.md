@@ -1,6 +1,6 @@
 # Android reading practice
 
-The P4-03 candidate is **0.3.0-beta.3 (version code 10)** with an offline ECDICT dictionary and persistent vocabulary collections. Native passage selection opens lookup; the Vocabulary tab provides search, definitions, saved paragraph contexts and editable notes. See the [vocabulary contract](../../developer/tests/android/VOCABULARY.md) and [upgrade and recovery guide](VOCABULARY_RECOVERY.md). The independently accepted reading sets and mistake reviews remain available. Physical study-tools acceptance belongs to P4-07.
+The P4-04 candidate is **0.3.0-beta.4 (version code 11)** with offline vocabulary dictation. The Vocabulary tab supports manual or random selection, independently resumable rounds, installed English offline voices, per-word feedback and frozen result review. See the [dictation contract](../../developer/tests/android/DICTATION.md) and [installation and recovery guide](../../developer/tests/android/DICTATION_RECOVERY.md). The independently accepted dictionary, vocabulary collections, reading sets and mistake reviews remain available. Physical study-tools acceptance belongs to P4-07.
 
 The independently accepted internal stable distribution is **0.2.0 (version code 7)**. It
 retains the Debug channel, package ID and authorized preview certificate.
@@ -13,10 +13,10 @@ Use the [backup and recovery guide](RECOVERY.md) for the exercised export,
 preview, replacement, interruption and recovery procedures for this stable artifact.
 
 Settings supports unencrypted learning-data backup export through the system document picker.
-The versioned ZIP retains drafts, immutable history, annotations, frozen content versions, mistakes, review progress and vocabulary;
+The versioned ZIP retains drafts, immutable history, annotations, frozen content versions, mistakes, review progress, vocabulary and dictation;
 it excludes appearance settings and the rebuildable dictionary. Export verifies the saved bytes before reporting success.
 **Select backup and restore** opens the system picker, validates compatibility and shows backup/local counts.
-A second confirmation completely replaces all eleven learning tables; an empty backup clears them. Legacy formats 1–3 restore empty vocabulary and explicitly warn before confirmation.
+A second confirmation completely replaces all thirteen learning tables; an empty backup clears them. Legacy formats 1–3 restore empty vocabulary; formats 1–4 restore empty dictation. Both preview and final confirmation explicitly warn about clearing these categories.
 Appearance settings are preserved. Export current data first. Import is limited to a 32 MiB ZIP,
 a 64 KiB manifest and a 32 MiB decompressed payload. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
 

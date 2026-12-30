@@ -1,5 +1,20 @@
 # Android verification
 
+P4-04 targets **0.3.0-beta.4 / 11**, Room **6**, backup format **5**. Dispatch
+`verify_dictation=true` to retain all **350 existing executions in 13
+configurations** and add **58 dictation executions** on API 26/37. The additional
+gate covers real offline eSpeak speech and replay, focus/noisy/background
+interruptions, normal and 200% dark layouts, multi-round persistence, thirteen
+categories, eight dictation process checkpoints and six additional restore
+interruptions. Interrupted tests are observed and killed, never counted as
+passing JUnit tests. The matrix requires **22 original-APK upgrades**, **14
+legacy imports**, and **12 original-app format-5 rejections**. The
+`android-dictation-kit` artifact contains the exact verified APK, provenance,
+independent verification, recovery guide and checksums, retained for 90 days.
+See [DICTATION.md](DICTATION.md) and [DICTATION_RECOVERY.md](DICTATION_RECOVERY.md).
+
+The following P4-03 description records its independently accepted baseline.
+
 P4-03 targets **0.3.0-beta.3 / 10**, Room **5**, backup format **4**. Dispatch
 `verify_vocabulary=true` for **350 device executions over the existing 13
 configurations**, retaining the 309 established executions and adding offline

@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      verify_dictation:
+        description: Verify P4-04 offline dictation, real speech, restart recovery and original APK compatibility
+        type: boolean
+        default: false
       verify_vocabulary:
         description: Verify P4-03 offline vocabulary and the complete original APK compatibility matrix
         type: boolean
@@ -202,7 +206,7 @@ jobs:
             emulator.log
 
   upgrade:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_dictation || inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -210,7 +214,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5, p3-stable, p4-beta1, p4-beta2]
+        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5, p3-stable, p4-beta1, p4-beta2, p4-beta3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -267,7 +271,7 @@ jobs:
             emulator.log
 
   backup-compatibility:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_dictation || inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -275,7 +279,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        receiver: [p3-beta4, p3-beta5, p3-stable, p4-beta1, p4-beta2]
+        receiver: [p3-beta4, p3-beta5, p3-stable, p4-beta1, p4-beta2, p4-beta3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -334,6 +338,109 @@ jobs:
             baseline/baseline.json
             baseline/original-artifact.zip
             *-emulator.log
+
+  dictation-device:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_dictation
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['26', '37.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - name: Prepare disposable speech emulator
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "system-images;android-$API;default;x86_64" emulator platform-tools 'build-tools;37.0.0'
+          echo no | avdmanager create avd -n dictation -k "system-images;android-$API;default;x86_64" --device pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -avd dictation -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
+          emulator_pid=$!
+          sleep 2
+          if ! kill -0 "$emulator_pid" 2>/dev/null; then cat emulator.log; exit 1; fi
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+      - name: Verify actual offline speech, UI, atomic recovery and process restarts
+        run: python developer/tests/android/run_dictation_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --engine-apk dependencies/espeak-1.52.0-signed.apk --output dictation-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-dictation-device-${{ matrix.api }}
+          retention-days: 90
+          path: |
+            dictation-evidence/
+            emulator.log
+
+  dictation-evidence:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_dictation
+    needs: [build, device, dictation-device, upgrade, backup-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - run: sdkmanager 'build-tools;37.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-device-*
+          path: device-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-dictation-device-*
+          path: dictation-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-upgrade-*
+          path: upgrade-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-backup-compatibility-*
+          path: compatibility-artifacts
+      - name: Independently verify the exact dictation candidate
+        run: python developer/tests/android/verify_dictation.py --build-root build-artifacts --device-reports device-artifacts --dictation-reports dictation-artifacts --upgrade-reports upgrade-artifacts --compatibility-reports compatibility-artifacts --expected-source "${{ github.sha }}" --output dictation-kit/verification.json
+      - name: Package the verified candidate and recovery guide
+        run: |
+          cp build-artifacts/outputs/apk/debug/app-debug.apk dictation-kit/
+          cp build-artifacts/reports/build-info.json dictation-kit/
+          cp developer/tests/android/DICTATION_RECOVERY.md dictation-kit/README.md
+          cd dictation-kit
+          sha256sum app-debug.apk build-info.json verification.json README.md > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-dictation-kit
+          retention-days: 90
+          path: dictation-kit/
 
   set-evidence:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_sets
@@ -462,7 +569,7 @@ jobs:
           path: vocabulary-evidence/
 
   package:
-    if: github.event_name == 'workflow_dispatch' && !inputs.verify_vocabulary && !inputs.verify_mistakes && !inputs.verify_sets && (inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && !inputs.verify_dictation && !inputs.verify_vocabulary && !inputs.verify_mistakes && !inputs.verify_sets && (inputs.verify_beta || inputs.verify_stable)
     needs: [build, device, upgrade, backup-compatibility]
     runs-on: ubuntu-latest
     timeout-minutes: 10

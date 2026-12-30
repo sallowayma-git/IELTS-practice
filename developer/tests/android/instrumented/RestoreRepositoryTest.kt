@@ -27,7 +27,7 @@ class RestoreRepositoryTest {
         assertEquals(expected.localState(), result)
         assertEquals(2, database.annotationDao().backupVersions().size)
         assertEquals(theme, app.preferences.theme.first())
-        assertEquals(5, database.openHelper.readableDatabase.version)
+        assertEquals(6, database.openHelper.readableDatabase.version)
         assertEquals(result, repository.replace(expected, result.fingerprint))
     }
     @Test fun emptyBackupClearsEveryLearningTableAndPersistsAfterReopen() = runBlocking {

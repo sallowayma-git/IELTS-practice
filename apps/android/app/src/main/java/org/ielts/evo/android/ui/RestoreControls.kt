@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ielts.evo.android.domain.BackupCounts
 
-private fun BackupCounts.description() = "${drafts} 份单篇草稿、${attempts} 条单篇历史、${annotations} 条批注、${annotationVersions} 个文章版本、${setDrafts} 份套题草稿、${setAttempts} 条套题历史、${mistakeSources} 份错题来源、${mistakes} 条错题、${reviewDrafts} 份重练草稿、${reviewAttempts} 次重练结果、${vocabulary} 条词汇"
+private fun BackupCounts.description() = "${drafts} 份单篇草稿、${attempts} 条单篇历史、${annotations} 条批注、${annotationVersions} 个文章版本、${setDrafts} 份套题草稿、${setAttempts} 条套题历史、${mistakeSources} 份错题来源、${mistakes} 条错题、${reviewDrafts} 份重练草稿、${reviewAttempts} 次重练结果、${vocabulary} 条词汇、${dictationDrafts} 份听写草稿、${dictationAttempts} 次听写结果"
 
 @Composable
 fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
@@ -43,12 +43,13 @@ fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
                 Text("将恢复：${preview.targetCounts.description()}", Modifier.testTag("restore-target-counts"))
                 if (preview.manifest.formatVersion < 3) Text("旧备份将从原历史补齐错题；本机现有错题及全部重练记录将被替换。")
                 if (preview.manifest.formatVersion < 4) Text("此旧备份不含词汇：恢复后将清空本机词汇及其收藏语境。", color = MaterialTheme.colorScheme.error)
+                if (preview.manifest.formatVersion < 5) Text("此旧备份不含听写：恢复后将清空本机全部听写草稿和结果。", color = MaterialTheme.colorScheme.error)
                 Text("本机当前：${preview.local.counts.description()}", Modifier.testTag("restore-local-counts"))
                 Text("恢复将完整覆盖本机学习数据。请先导出当前数据，以便需要时自行恢复。外观设置保留。")
                 if (preview.manifest.formatVersion == 1)
                     Text("旧格式备份不含套题记录：恢复后将清空本机套题草稿和套题历史。", color = MaterialTheme.colorScheme.error)
                 if (preview.manifest.counts == BackupCounts(0, 0, 0, 0))
-                    Text("这是空备份：恢复后将清空全部草稿、历史、批注、文章版本、错题、重练记录和词汇。", color = MaterialTheme.colorScheme.error)
+                    Text("这是空备份：恢复后将清空全部草稿、历史、批注、文章版本、错题、重练记录、词汇和听写。", color = MaterialTheme.colorScheme.error)
                 Button(onClick = model::requestConfirmation, enabled = state.phase == RestorePhase.PREVIEW,
                     modifier = Modifier.testTag("restore-review-confirm")) { Text("恢复此备份") }
                 TextButton(onClick = model::cancel, enabled = state.phase == RestorePhase.PREVIEW,
@@ -65,10 +66,12 @@ fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
             Text("将替换为备份中的：${state.preview!!.targetCounts.description()}。")
             if (state.preview!!.manifest.formatVersion < 4)
                 Text("此旧备份不含词汇，本机词汇及其收藏语境将全部清空。", color = MaterialTheme.colorScheme.error)
+            if (state.preview!!.manifest.formatVersion < 5)
+                Text("此旧备份不含听写，本机全部听写草稿和结果将清空。", color = MaterialTheme.colorScheme.error)
             if (state.preview!!.manifest.formatVersion == 1)
                 Text("此旧备份不含套题数据，现有套题草稿和套题历史将全部清空。", color = MaterialTheme.colorScheme.error)
             Text(if (state.preview!!.manifest.counts == BackupCounts(0, 0, 0, 0)) "空备份将清空全部学习数据。"
-                else "当前草稿、历史、批注、错题、全部重练记录和词汇将被覆盖。此操作无法自动撤销，外观设置保留。")
+                else "当前草稿、历史、批注、错题、全部重练记录、词汇和听写将被覆盖。此操作无法自动撤销，外观设置保留。")
         } },
         confirmButton = { TextButton(onClick = model::restore, modifier = Modifier.testTag("restore-confirm")) { Text("确认覆盖并恢复") } },
         dismissButton = { TextButton(onClick = model::dismissConfirmation, modifier = Modifier.testTag("restore-confirm-cancel")) { Text("返回核对") } })
