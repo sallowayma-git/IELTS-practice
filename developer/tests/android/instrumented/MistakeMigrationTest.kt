@@ -24,7 +24,7 @@ class MistakeMigrationTest {
             value.setAttempts.forEach { db.execSQL("INSERT INTO set_attempts VALUES (?, ?, ?, ?, ?, ?, ?, ?)", arrayOf(it.id, it.setId, it.title, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
         }
     }
-    private fun open(name: String) = Room.databaseBuilder(app, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5).build()
+    private fun open(name: String) = Room.databaseBuilder(app, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5, EvoDatabase.MIGRATION_5_6).build()
     private inline fun <T> EvoDatabase.useDatabase(block: (EvoDatabase) -> T): T = try { block(this) } finally { close() }
 
     @Test fun emptyAndPopulatedSchemaThreeBackfillPreservesAllOriginalColumns() = runBlocking {
@@ -32,7 +32,7 @@ class MistakeMigrationTest {
             val name = "mistake-migration.db"; app.deleteDatabase(name)
             try {
                 seed(name, data)
-                migration.runMigrationsAndValidate(name, 4, true, EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5).close()
+                migration.runMigrationsAndValidate(name, 4, true, EvoDatabase.MIGRATION_3_4, EvoDatabase.MIGRATION_4_5, EvoDatabase.MIGRATION_5_6).close()
                 repeat(2) { open(name).useDatabase { db -> assertEquals(data.backfillMistakes(), RoomBackupRepository(db).capture()) } }
             } finally { app.deleteDatabase(name) }
         }

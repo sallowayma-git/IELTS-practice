@@ -87,7 +87,8 @@ interface ReadingDao {
 
 @Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class,
     SetDraftEntity::class, SetAttemptEntity::class, MistakeSourceEntity::class, MistakeEntity::class,
-    ReviewDraftEntity::class, ReviewAttemptEntity::class, VocabularyEntity::class], version = 5, exportSchema = true)
+    ReviewDraftEntity::class, ReviewAttemptEntity::class, VocabularyEntity::class,
+    DictationDraftEntity::class, DictationAttemptEntity::class], version = 6, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
     val operations = LearningDataCoordinator()
     abstract fun readingDao(): ReadingDao
@@ -95,6 +96,7 @@ abstract class EvoDatabase : RoomDatabase() {
     abstract fun readingSetDao(): ReadingSetDao
     abstract fun mistakeReviewDao(): MistakeReviewDao
     abstract fun vocabularyDao(): VocabularyDao
+    abstract fun dictationDao(): DictationDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -126,8 +128,15 @@ abstract class EvoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `dictation_drafts` (`id` TEXT NOT NULL, `revision` INTEGER NOT NULL, `updatedAt` TEXT NOT NULL, `draftJson` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `dictation_attempts` (`id` TEXT NOT NULL, `submittedAt` TEXT NOT NULL, `correct` INTEGER NOT NULL, `total` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `attemptJson` TEXT NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
         fun open(context: Context): EvoDatabase = Room.databaseBuilder(context, EvoDatabase::class.java, "evo-reading.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
     }
 }

@@ -49,7 +49,7 @@ class RestoreProcessTest {
         val target = elevenTableFixture()
         assertEquals(old(), app.backups.capture())
         if (stage == "reading") {
-            app.restoreJournal.begin(RestoreOperationRecord("reading-test", before, fingerprintVersion = 4))
+            app.restoreJournal.begin(RestoreOperationRecord("reading-test", before, fingerprintVersion = 5))
             val bytes = restoreTestArchive(target)
             val importer = FileBackupImporter(File(app.cacheDir, "learning-restore-staging"), BackupSource {
                 object : ByteArrayInputStream(bytes) {
@@ -64,7 +64,7 @@ class RestoreProcessTest {
             }, BuildConfig.APPLICATION_ID)
             importer.prepare("test-source")
         } else {
-            app.restoreJournal.begin(RestoreOperationRecord("process-test", before, target.fingerprint(), fingerprintVersion = 4))
+            app.restoreJournal.begin(RestoreOperationRecord("process-test", before, target.fingerprint(), fingerprintVersion = 5))
             if (stage == "transaction") {
                 app.database.withTransaction {
                     app.restoreRepository.replace(target, before)

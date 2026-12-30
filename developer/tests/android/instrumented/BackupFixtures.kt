@@ -22,6 +22,8 @@ internal suspend fun seedBackupFixture(database: EvoDatabase, data: BackupSnapsh
         data.reviewDrafts.forEach { database.mistakeReviewDao().insertDraft(ReviewDraftEntity(it.mistakeId, it.draftId, it.revision, it.updatedAt, it.draftJson)) }
         data.reviewAttempts.forEach { database.mistakeReviewDao().insertAttempt(ReviewAttemptEntity(it.id, it.mistakeId, it.sequence, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
         data.vocabulary.forEach { database.vocabularyDao().insert(VocabularyEntity(it.id, it.identity, it.createdAt, it.updatedAt, it.revision, it.entryJson)) }
+        data.dictationDrafts.forEach { database.dictationDao().insertDraft(DictationDraftEntity(it.id, it.revision, it.updatedAt, it.draftJson)) }
+        data.dictationAttempts.forEach { database.dictationDao().insertAttempt(DictationAttemptEntity(it.id, it.submittedAt, it.correct, it.total, it.durationMs, it.attemptJson)) }
     }
 }
 

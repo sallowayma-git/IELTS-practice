@@ -24,10 +24,10 @@ class BackupV4Test {
         val dir = Files.createTempDirectory("backup-v4").toFile()
         try { block(dir) } finally { dir.walkBottomUp().forEach { it.delete() } }
     }
-    @Test fun formatFourPreservesVocabularyRawJsonWithoutDictionaryAccess() = exercise { dir ->
+    @Test fun currentFormatPreservesVocabularyRawJsonWithoutDictionaryAccess() = exercise { dir ->
         val source = fixture(); val file = File(dir, "v4.zip")
         val manifest = BackupArchive.write(file, source, "2026-12-29T01:00:00Z", "test", "0.3.0-beta.3", 10)
-        assertEquals(4, manifest.formatVersion); assertEquals(5, manifest.databaseVersion)
+        assertEquals(5, manifest.formatVersion); assertEquals(6, manifest.databaseVersion)
         assertEquals(1, manifest.counts.vocabulary)
         val importer = FileBackupImporter(File(dir, "staging"), BackupSource { file.inputStream() }, "test")
         assertEquals(source, importer.prepare("file").snapshot)
@@ -38,7 +38,7 @@ class BackupV4Test {
         val manifest = BackupManifest(formatVersion = 3, databaseVersion = 4, exportedAt = "2026-12-28T00:00:00Z",
             applicationId = "test", versionName = "0.3.0-beta.2", versionCode = 9, counts = empty.counts(), payloadSha256 = BackupArchive.sha256(payload))
         val document = EvoJson.encodeToJsonElement(manifest).jsonObject
-        val envelope = JsonObject(document + ("counts" to JsonObject(document.getValue("counts").jsonObject - "vocabulary")))
+        val envelope = JsonObject(document + ("counts" to JsonObject(document.getValue("counts").jsonObject - setOf("vocabulary", "dictationDrafts", "dictationAttempts"))))
         val file = File(dir, "v3.zip")
         ZipOutputStream(file.outputStream()).use { zip ->
             for ((name, bytes) in listOf("manifest.json" to envelope.toString().toByteArray(), "learning-data.json" to payload)) {
@@ -50,7 +50,7 @@ class BackupV4Test {
         assertEquals(BackupArchive.sha256(payload), empty.version3Fingerprint())
         assertNotEquals(empty.fingerprint(), empty.version3Fingerprint())
         assertNull(fixture().legacyFingerprint()); assertNull(fixture().version2Fingerprint()); assertNull(fixture().version3Fingerprint())
-        assertEquals(fixture().fingerprint(), fixture().localState().forVersion(4))
+        assertEquals(fixture().version4Fingerprint(), fixture().localState().forVersion(4))
     }
     @Test fun invalidRedundantColumnsAndDuplicateIdentitiesAreRejected() {
         val source = fixture(); val row = source.vocabulary.single()
