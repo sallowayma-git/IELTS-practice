@@ -15,6 +15,7 @@ from upgrade_support import Adb, RUNNER, snapshot_summary, validate_target, writ
 ENGINE = "com.reecedunn.espeak"
 ENGINE_URL = "https://github.com/espeak-ng/espeak-ng/releases/download/1.52.0/espeak-1.52.0-signed.apk"
 ENGINE_SHA256 = "741b46abf84d843f9b0cce80136f60ffee9b9fe591601b9701aa2a9ff99c9ddf"
+ENGINE_RESOURCE_VERSION = "a65a7d90fcc24719787bbf278e18c48d6e42d164473ab181db9337834e4bf56c"
 PROCESS_STAGES = ("input", "playing", "feedback", "final")
 RESTORE_STAGES = ("reading", "transaction", "committed")
 
@@ -37,23 +38,28 @@ def install_engine(adb, apk):
         raise ValueError("Installed eSpeak differs from the approved APK")
     adb.run("initialize-espeak-resources", "shell", "am", "start", "-W", "-n", ENGINE + "/.DownloadVoiceData")
     resources = "/data/user_de/0/" + ENGINE + "/app_voices/espeak-ng-data"
+    resource_check = "'for f in version intonations phondata phonindex phontab en_dict; do test -s " + resources + "/$f || exit 0; done; echo ready'"
     for _ in range(60):
-        ready = adb.run("espeak-resources", "shell", "sh", "-c", "'for f in version intonations phondata phonindex phontab en_dict; do test -s " + resources + "/$f || exit 0; done; echo ready'")
-        if ready == "ready":
+        ready = adb.run("espeak-resources", "shell", "sh", "-c", resource_check)
+        activities = adb.run("espeak-installer-activities", "shell", "dumpsys", "activity", "top")
+        if ready == "ready" and ENGINE + "/.DownloadVoiceData" not in activities:
             break
         time.sleep(1)
     else:
         raise ValueError("eSpeak did not finish extracting its bundled English resources")
     adb.run("default-offline-engine", "shell", "settings", "put", "secure", "tts_default_synth", ENGINE)
-    adb.run("open-prepared-espeak", "shell", "am", "start", "-W", "-n", ENGINE + "/.eSpeakActivity")
-    # Its settings activity reopens CheckVoiceData on configuration changes.
-    # Close setup before the product binds the service or tests change font/night.
+    # Do not open eSpeakActivity: it can start another resource extraction.
+    # Close the finished installer before tests change display/font/night settings.
     adb.run("close-espeak-setup", "shell", "am", "force-stop", ENGINE)
     if adb.run("verify-espeak-setup-stopped", "shell", "pidof", ENGINE, missing=True):
         raise ValueError("The speech resource setup process must stop before product tests")
+    if adb.run("espeak-resources-after-stop", "shell", "sh", "-c", resource_check) != "ready":
+        raise ValueError("Speech resources disappeared after closing setup")
+    if adb.run("espeak-resource-version", "shell", "cat", resources + "/version") != ENGINE_RESOURCE_VERSION:
+        raise ValueError("Speech resource extraction did not write the official completion version")
     return {"package": ENGINE, "version": "1.52.0", "source": ENGINE_URL, "sha256": ENGINE_SHA256,
             "license": "GPL-3.0-or-later", "resources": resources, "installed_bytes_verified": True,
-            "setup_activity_stopped": True}
+            "setup_activity_stopped": True, "resource_version": ENGINE_RESOURCE_VERSION}
 
 
 def instrument(adb, label, method, expected=1, **arguments):

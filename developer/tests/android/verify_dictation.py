@@ -9,7 +9,7 @@ from backup_compatibility import DICTATION_EXPORT_BASELINES, DICTATION_RESTORE_B
 from build_info import apk_integrity
 from dictation_contract import validate_dictation
 from run_device_checks import instrumentation_passed
-from run_dictation_checks import ENGINE, ENGINE_SHA256, ENGINE_URL, PROCESS_STAGES, RESTORE_STAGES
+from run_dictation_checks import ENGINE, ENGINE_RESOURCE_VERSION, ENGINE_SHA256, ENGINE_URL, PROCESS_STAGES, RESTORE_STAGES
 from upgrade_support import database_snapshot, png_dimensions, validate_target, write_json
 from verify_vocabulary import commands, devices, dictionary_evidence, read, rejections, require, upgrades
 
@@ -22,6 +22,20 @@ def categories(snapshot):
         result[category] = [dict(zip(source["columns"], row)) for row in source["rows"]]
     validate_dictation(result)
     return result
+
+
+def engine_setup(directory, report):
+    names = ("close-espeak-setup", "verify-espeak-setup-stopped", "espeak-resources-after-stop", "espeak-resource-version")
+    commands(report, set(names))
+    rows = {name: [c for c in report["commands"] if c["name"] == name] for name in names}
+    require(all(len(value) == 1 for value in rows.values()), "Ambiguous speech setup evidence")
+    indices = [report["commands"].index(rows[name][0]) for name in names]
+    require(indices == sorted(indices), "Speech resources were not checked after setup stopped")
+    expected = dict(zip(names[1:], ("", "ready", ENGINE_RESOURCE_VERSION)))
+    for name, value in expected.items():
+        require((directory / "logs" / rows[name][0]["log"]).read_text().strip() == value, "Incomplete speech setup: " + name)
+    require(report["engine"].get("setup_activity_stopped") is True and
+            report["engine"].get("resource_version") == ENGINE_RESOURCE_VERSION, "Missing completed speech setup provenance")
 
 
 def dictation_devices(root, metadata):
@@ -38,10 +52,7 @@ def dictation_devices(root, metadata):
         require(set(preflights) == {"standard", "large-dark"} and all(p.get("passed") and p.get("focus_samples", 0) >= 2 for p in preflights.values()), "Dictation UI lacks stable application window focus")
         commands(report, {"window-is-emulator", "window-home", "window-launch", "window-focus-0"})
         engine = report["engine"]
-        commands(report, {"close-espeak-setup", "verify-espeak-setup-stopped"})
-        stopped = [c for c in report["commands"] if c["name"] == "verify-espeak-setup-stopped"]
-        require(engine.get("setup_activity_stopped") is True and len(stopped) == 1 and
-                not (directory / "logs" / stopped[0]["log"]).read_text().strip(), "Speech setup still had a live process before product tests")
+        engine_setup(directory, report)
         require((engine.get("package"), engine.get("version"), engine.get("source"), engine.get("sha256"), engine.get("license"), engine.get("installed_bytes_verified")) ==
                 (ENGINE, "1.52.0", ENGINE_URL, ENGINE_SHA256, "GPL-3.0-or-later", True), "Unapproved speech test dependency")
         import hashlib
