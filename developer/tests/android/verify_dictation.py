@@ -31,7 +31,9 @@ def dictation_devices(root, metadata):
         api = report.get("device", {}).get("sdk")
         require(api in ("26", "37") and api not in found, "Unexpected or duplicate dictation API")
         require(report.get("passed") and report.get("device_kind") == "emulator" and report.get("build") == metadata and report.get("offline"), "Failed or mismatched dictation evidence")
-        commands(report, {"verify-no-default-route", "verify-still-offline", "espeak-installed-apk", "espeak-resources"})
+        commands(report, {"verify-no-default-route", "verify-still-offline", "espeak-installed-apk", "espeak-resources", "enable-soft-keyboard", "verify-soft-keyboard-setting"})
+        keyboard = [c for c in report["commands"] if c["name"] == "verify-soft-keyboard-setting"]
+        require(len(keyboard) == 1 and (directory / "logs" / keyboard[0]["log"]).read_text().strip() == "1", "Soft keyboard was not enabled")
         engine = report["engine"]
         require((engine.get("package"), engine.get("version"), engine.get("source"), engine.get("sha256"), engine.get("license"), engine.get("installed_bytes_verified")) ==
                 (ENGINE, "1.52.0", ENGINE_URL, ENGINE_SHA256, "GPL-3.0-or-later", True), "Unapproved speech test dependency")

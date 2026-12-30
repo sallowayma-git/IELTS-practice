@@ -69,7 +69,10 @@ class DictationUiTest {
     }
     private fun keyboard() {
         compose.waitUntil(10_000) {
-            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+            insets?.isVisible(WindowInsetsCompat.Type.ime()) == true &&
+                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom >
+                insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + 100 * compose.activity.resources.displayMetrics.density
         }
     }
     @Test fun keyboardRotationDarkAndLargeTextKeepAnswerHiddenUntilCommittedResult() {

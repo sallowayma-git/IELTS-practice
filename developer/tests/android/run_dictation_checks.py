@@ -114,6 +114,9 @@ def execute(args):
         adb.run("wake", "shell", "input", "keyevent", "82")
         adb.run("screen-size", "shell", "wm", "size", "1080x2400")
         adb.run("screen-density", "shell", "wm", "density", "420")
+        adb.run("enable-soft-keyboard", "shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
+        if adb.run("verify-soft-keyboard-setting", "shell", "settings", "get", "secure", "show_ime_with_hard_keyboard") != "1":
+            raise ValueError("Dictation layout evidence requires the real soft keyboard")
         adb.run("airplane", "shell", "settings", "put", "global", "airplane_mode_on", "1")
         adb.run("airplane-broadcast", "shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "true")
         adb.run("disable-network-links", "shell", 'for link in /sys/class/net/*; do iface=${link##*/}; if [ "$iface" != lo ]; then ip link set "$iface" down; fi; done')
