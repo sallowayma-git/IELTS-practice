@@ -7,7 +7,8 @@ import unittest
 from backup_compatibility import DICTATION_EXPORT_BASELINES, DICTATION_RESTORE_BASELINES, DICTATION_TABLE_CATEGORIES
 from test_dictation import fixture
 from upgrade_support import baselines, ROOM_IDENTITIES
-from verify_dictation import categories, dictation_devices
+from run_dictation_checks import ENGINE_RESOURCE_VERSION
+from verify_dictation import categories, dictation_devices, engine_setup
 
 
 class DictationEvidenceTests(unittest.TestCase):
@@ -37,6 +38,25 @@ class DictationEvidenceTests(unittest.TestCase):
         values = snapshot["tables"]["dictation_attempts"]
         values["rows"][0][values["columns"].index("correct")] = 0
         with self.assertRaises(ValueError): categories(snapshot)
+
+    def test_speech_setup_requires_resources_after_the_process_stops(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary); (directory / "logs").mkdir()
+            outputs = {"close-espeak-setup": "", "verify-espeak-setup-stopped": "",
+                       "espeak-resources-after-stop": "ready", "espeak-resource-version": ENGINE_RESOURCE_VERSION}
+            report = dict(engine=dict(setup_activity_stopped=True, resource_version=ENGINE_RESOURCE_VERSION), commands=[])
+            for name, output in outputs.items():
+                (directory / "logs" / name).write_text(output)
+                report["commands"].append(dict(name=name, passed=True, returncode=0, log=name))
+            engine_setup(directory, report)
+            for name, bad in (("verify-espeak-setup-stopped", "1234"), ("espeak-resources-after-stop", ""),
+                              ("espeak-resource-version", "unfinished")):
+                with self.subTest(name=name):
+                    (directory / "logs" / name).write_text(bad)
+                    with self.assertRaises(ValueError): engine_setup(directory, report)
+                    (directory / "logs" / name).write_text(outputs[name])
+            report["commands"].reverse()
+            with self.assertRaises(ValueError): engine_setup(directory, report)
 
 
 if __name__ == "__main__": unittest.main()
