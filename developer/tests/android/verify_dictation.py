@@ -38,6 +38,10 @@ def dictation_devices(root, metadata):
         require(set(preflights) == {"standard", "large-dark"} and all(p.get("passed") and p.get("focus_samples", 0) >= 2 for p in preflights.values()), "Dictation UI lacks stable application window focus")
         commands(report, {"window-is-emulator", "window-home", "window-launch", "window-focus-0"})
         engine = report["engine"]
+        commands(report, {"close-espeak-setup", "verify-espeak-setup-stopped"})
+        stopped = [c for c in report["commands"] if c["name"] == "verify-espeak-setup-stopped"]
+        require(engine.get("setup_activity_stopped") is True and len(stopped) == 1 and
+                not (directory / "logs" / stopped[0]["log"]).read_text().strip(), "Speech setup still had a live process before product tests")
         require((engine.get("package"), engine.get("version"), engine.get("source"), engine.get("sha256"), engine.get("license"), engine.get("installed_bytes_verified")) ==
                 (ENGINE, "1.52.0", ENGINE_URL, ENGINE_SHA256, "GPL-3.0-or-later", True), "Unapproved speech test dependency")
         import hashlib

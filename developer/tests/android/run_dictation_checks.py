@@ -46,8 +46,14 @@ def install_engine(adb, apk):
         raise ValueError("eSpeak did not finish extracting its bundled English resources")
     adb.run("default-offline-engine", "shell", "settings", "put", "secure", "tts_default_synth", ENGINE)
     adb.run("open-prepared-espeak", "shell", "am", "start", "-W", "-n", ENGINE + "/.eSpeakActivity")
+    # Its settings activity reopens CheckVoiceData on configuration changes.
+    # Close setup before the product binds the service or tests change font/night.
+    adb.run("close-espeak-setup", "shell", "am", "force-stop", ENGINE)
+    if adb.run("verify-espeak-setup-stopped", "shell", "pidof", ENGINE, missing=True):
+        raise ValueError("The speech resource setup process must stop before product tests")
     return {"package": ENGINE, "version": "1.52.0", "source": ENGINE_URL, "sha256": ENGINE_SHA256,
-            "license": "GPL-3.0-or-later", "resources": resources, "installed_bytes_verified": True}
+            "license": "GPL-3.0-or-later", "resources": resources, "installed_bytes_verified": True,
+            "setup_activity_stopped": True}
 
 
 def instrument(adb, label, method, expected=1, **arguments):

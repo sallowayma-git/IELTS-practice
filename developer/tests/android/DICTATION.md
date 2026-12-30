@@ -142,6 +142,13 @@ Despite its historical name, this activity extracts the APK's bundled
 `version`, `intonations`, `phondata`, `phonindex`, `phontab` and `en_dict` in its
 device-protected resource directory before disabling all non-loopback network
 links. Both the initial and final routing checks must have no default route.
+After initialization, the runner force-stops the test engine and records an
+empty process lookup before starting product tests. This closes its settings
+activity, which otherwise reopens `CheckVoiceData` during font/night changes
+and can steal the foreground from the application. The production TTS adapter
+must then bind and start the installed service itself. The independent gate
+requires this stopped-process evidence as well as actual offline speech,
+completed replay, stable application focus and every existing UI assertion.
 See the pinned [resource installer source](https://github.com/espeak-ng/espeak-ng/blob/1.52.0/android/src/com/reecedunn/espeak/DownloadVoiceData.java)
 and [resource readiness contract](https://github.com/espeak-ng/espeak-ng/blob/1.52.0/android/src/com/reecedunn/espeak/CheckVoiceData.java).
 
