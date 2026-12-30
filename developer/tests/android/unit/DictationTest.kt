@@ -24,6 +24,8 @@ class DictationTest {
         for ((word, answer) in listOf("re-sign" to "resign", "can't" to "cant", "study" to "studies", "cat" to "cats", "don't" to "don’t"))
             assertFalse(DictationComparison.correct(word, answer))
         assertFalse(DictationComparison.correct("word", "\u00a0"))
+        assertFalse(DictationComparison.correct("word", "\u001cword"))
+        assertFalse(DictationComparison.correct("word", "\u200bword"))
     }
     @Test fun selectionGroupsMeaningsAndFreezesOneSeededOrder() {
         val bank = entry("bank", "finance")

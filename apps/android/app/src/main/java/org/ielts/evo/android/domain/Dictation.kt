@@ -3,6 +3,7 @@ package org.ielts.evo.android.domain
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
+import java.text.Normalizer
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 
@@ -10,7 +11,9 @@ import kotlinx.serialization.Serializable
 object DictationComparison {
     const val VERSION = 1
     const val MAX_WORD_LENGTH = 4000
-    fun normalize(value: String) = VocabularyText.meaning(value).lowercase(Locale.ROOT)
+    private val whitespace = Regex("[\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
+    fun normalize(value: String) = Normalizer.normalize(value, Normalizer.Form.NFC).lowercase(Locale.ROOT)
+        .replace(whitespace, " ").trim(' ')
     fun correct(word: String, input: String) = normalize(input).isNotEmpty() && normalize(word) == normalize(input)
 }
 

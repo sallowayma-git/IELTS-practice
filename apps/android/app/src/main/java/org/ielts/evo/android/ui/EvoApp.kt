@@ -14,12 +14,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: BackupViewModel, restores: RestoreViewModel,
-    mistakes: MistakeReviewViewModel? = null, vocabulary: VocabularyViewModel? = null) {
+    mistakes: MistakeReviewViewModel? = null, vocabulary: VocabularyViewModel? = null, dictation: DictationViewModel? = null) {
     val state by model.state.collectAsStateWithLifecycle()
     val backupState by backups.state.collectAsStateWithLifecycle()
     val restoreState by restores.state.collectAsStateWithLifecycle()
     val mistakeState = mistakes?.state?.collectAsStateWithLifecycle()?.value
+    val dictationState = dictation?.state?.collectAsStateWithLifecycle()?.value
     LaunchedEffect(state.screen) { mistakes?.visible(state.screen == Screen.MISTAKES) }
+    LaunchedEffect(state.screen) { dictation?.visible(state.screen == Screen.VOCABULARY) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val annotationAsset = when (state.screen) {
@@ -38,6 +40,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
         BackHandler(enabled = state.screen != Screen.LIBRARY) {
             if (!backupState.busy && !restoreState.busy) {
                 if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.back { model.navigate(Screen.LIBRARY) }
+                else if (state.screen == Screen.VOCABULARY && dictationState?.tab == true) dictation?.back { model.navigate(Screen.LIBRARY) }
                 else model.back()
             }
         }
@@ -52,8 +55,9 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                             (if (vocabulary != null) listOf(Screen.VOCABULARY to "词汇") else emptyList()) + (Screen.SETTINGS to "设置")).forEach { (screen, label) ->
                             NavigationBarItem(selected = state.screen == screen, onClick = {
                                 if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.leave { model.navigate(screen) }
+                                else if (state.screen == Screen.VOCABULARY && dictation != null) dictation.leave { model.navigate(screen) }
                                 else model.navigate(screen)
-                            }, enabled = !state.busy && !backupState.busy && !restoreState.busy && mistakeState?.busy != true,
+                            }, enabled = !state.busy && !backupState.busy && !restoreState.busy && mistakeState?.busy != true && dictationState?.busy != true,
                                 icon = { NavDrawing(screen) }, label = { Text(label) },
                                 modifier = Modifier.testTag("nav-${screen.name}"))
                         }
@@ -75,7 +79,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                         Screen.HISTORY -> HistoryScreen(state, model)
                         Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview) }
                         Screen.MISTAKES -> if (mistakes != null && mistakeState != null) MistakeScreenContent(mistakeState, mistakes, annotations)
-                        Screen.VOCABULARY -> if (vocabulary != null) VocabularyScreen(vocabulary)
+                        Screen.VOCABULARY -> if (vocabulary != null) VocabularyScreen(vocabulary, dictation)
                         Screen.SETTINGS -> SettingsScreen(state, model, backups, restores)
                     }
                 }
