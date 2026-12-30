@@ -123,12 +123,14 @@ def execute(args):
         if adb.run("verify-no-default-route", "shell", "ip", "route", "show", "default"):
             raise ValueError("Offline playback must have no default route")
         report["offline"] = True
+        report["window_preflights"] = {}
         for cls, count in (("DictationRepositoryTest", 6), ("DictationBackupTest", 2), ("DictationSpeechTest", 3)):
             report["tests"].append(instrument(adb, cls, cls, count))
         adb.run("tts-proof", "pull", f"/sdcard/Android/data/{PACKAGE}/files/dictation/offline-tts.json", args.output / "offline-tts.json")
         for profile, font, night in (("standard", "1.0", "no"), ("large-dark", "2.0", "yes")):
             adb.run("font-" + profile, "shell", "settings", "put", "system", "font_scale", font)
             adb.run("night-" + profile, "shell", "cmd", "uimode", "night", night)
+            report["window_preflights"][profile] = adb.prepare_window(report["device"]["sdk"])
             report["tests"].append(instrument(adb, "ui-" + profile, "DictationUiTest", 2, dictationFont=font, dictationNight=night))
             adb.run("screenshots-" + profile, "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output / profile)
         adb.run("font-reset", "shell", "settings", "put", "system", "font_scale", "1.0")

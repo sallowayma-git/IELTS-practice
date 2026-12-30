@@ -34,6 +34,9 @@ def dictation_devices(root, metadata):
         commands(report, {"verify-no-default-route", "verify-still-offline", "espeak-installed-apk", "espeak-resources", "enable-soft-keyboard", "verify-soft-keyboard-setting"})
         keyboard = [c for c in report["commands"] if c["name"] == "verify-soft-keyboard-setting"]
         require(len(keyboard) == 1 and (directory / "logs" / keyboard[0]["log"]).read_text().strip() == "1", "Soft keyboard was not enabled")
+        preflights = report.get("window_preflights", {})
+        require(set(preflights) == {"standard", "large-dark"} and all(p.get("passed") and p.get("focus_samples", 0) >= 2 for p in preflights.values()), "Dictation UI lacks stable application window focus")
+        commands(report, {"window-is-emulator", "window-home", "window-launch", "window-focus-0"})
         engine = report["engine"]
         require((engine.get("package"), engine.get("version"), engine.get("source"), engine.get("sha256"), engine.get("license"), engine.get("installed_bytes_verified")) ==
                 (ENGINE, "1.52.0", ENGINE_URL, ENGINE_SHA256, "GPL-3.0-or-later", True), "Unapproved speech test dependency")

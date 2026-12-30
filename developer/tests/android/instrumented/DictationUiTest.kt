@@ -68,12 +68,23 @@ class DictationUiTest {
         compose.waitForIdle(); waitFor("dictation-input")
     }
     private fun keyboard() {
+        var previous = -1
+        var stableSince = 0L
         compose.waitUntil(10_000) {
             val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-            insets?.isVisible(WindowInsetsCompat.Type.ime()) == true &&
-                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom >
-                insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + 100 * compose.activity.resources.displayMetrics.density
+            val bottom = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            val now = android.os.SystemClock.uptimeMillis()
+            if (bottom != previous) { previous = bottom; stableSince = now }
+            insets?.isVisible(WindowInsetsCompat.Type.ime()) == true && bottom >
+                insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + 100 * compose.activity.resources.displayMetrics.density &&
+                now - stableSince >= 350
         }
+    }
+    private fun tapInput() {
+        val field = compose.onNodeWithTag("dictation-input").performScrollTo().assertIsDisplayed()
+        val bounds = field.fetchSemanticsNode().boundsInWindow
+        assertTrue(device.click(bounds.center.x.toInt(), bounds.center.y.toInt()))
+        keyboard()
     }
     @Test fun keyboardRotationDarkAndLargeTextKeepAnswerHiddenUntilCommittedResult() {
         start()
@@ -82,12 +93,12 @@ class DictationUiTest {
         compose.onNodeWithTag("dictation-unknown").assertIsNotEnabled()
         compose.onAllNodesWithText("secret-word", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("仅反馈可见的释义", substring = true).assertCountEquals(0)
-        click("dictation-input"); compose.onNodeWithTag("dictation-input").performTextReplacement("my input")
+        tapInput(); compose.onNodeWithTag("dictation-input").performTextReplacement("my input")
         keyboard(); screenshot("keyboard")
         rotate(true)
         compose.onNodeWithTag("dictation-play").performScrollTo().assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithTag("dictation-submit").performScrollTo().assertIsDisplayed().assertHasClickAction()
-        compose.onNodeWithTag("dictation-input").performScrollTo().performClick()
+        tapInput()
         keyboard(); compose.onNodeWithTag("dictation-input").assertTextContains("my input"); screenshot("landscape")
         rotate(false); compose.activityRule.scenario.recreate(); waitFor("dictation-input")
         compose.onNodeWithTag("dictation-input").assertTextContains("my input")
