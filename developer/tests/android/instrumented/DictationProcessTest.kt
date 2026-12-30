@@ -36,7 +36,10 @@ class DictationProcessTest {
                     val choice = speech.discover().voices.first { it.engine == "com.reecedunn.espeak" && it.locale == "en-GB" }
                     speech.select(choice)
                 }
-                val words = if (stage == "playing") listOf("Long running offline dictation speech. ".repeat(90))
+                // Long enough for the host to observe Started and kill the client,
+                // bounded so an engine retaining a dead client's audio cannot occupy
+                // its queue throughout the next independent checkpoint scenario.
+                val words = if (stage == "playing") listOf("Long running offline dictation speech. ".repeat(5))
                     else if (stage == "feedback") listOf("process example", "second example") else listOf("process example")
                 val entries = words.map { app.vocabulary.collect(dictationVocabulary(it), app.database.operations.generation.value) }
                 var draft = app.dictation.create(entries, voice, null, app.database.operations.generation.value).input("saved process input 😀")

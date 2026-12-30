@@ -1,9 +1,12 @@
 package org.ielts.evo.android
 
 import android.graphics.Bitmap
+import android.content.res.Configuration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -31,6 +34,8 @@ class DictationUiTest {
     }
     @Before fun prepare() {
         app.database.clearAllTables(); waitFor("library-list")
+        runBlocking { app.preferences.setTheme("system") }
+        compose.waitUntil(10_000) { ViewModelProvider(compose.activity)[EvoViewModel::class.java].state.value.theme == "system" }
         InstrumentationRegistry.getArguments().getString("dictationFont")?.let {
             assertEquals(it.toFloat(), compose.activity.resources.configuration.fontScale, .01f)
         }
@@ -43,7 +48,7 @@ class DictationUiTest {
         compose.onNodeWithTag("vocabulary-dictation-tab").performClick(); waitFor("dictation-new")
     }
     private fun screenshot(name: String) {
-        android.os.SystemClock.sleep(300)
+        android.os.SystemClock.sleep(500)
         val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(directory, "dictation-$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }; image.recycle()
@@ -56,6 +61,17 @@ class DictationUiTest {
     private fun play() {
         click("dictation-play"); compose.waitUntil(40_000) { model.state.value.draft?.current?.plays == 1 && !model.state.value.busy }
     }
+    private fun rotate(landscape: Boolean) {
+        if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
+        val expected = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        compose.waitUntil(15_000) { compose.activity.resources.configuration.orientation == expected }
+        compose.waitForIdle(); waitFor("dictation-input")
+    }
+    private fun keyboard() {
+        compose.waitUntil(10_000) {
+            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+    }
     @Test fun keyboardRotationDarkAndLargeTextKeepAnswerHiddenUntilCommittedResult() {
         start()
         compose.onNodeWithTag("dictation-submit").assertIsNotEnabled()
@@ -64,15 +80,18 @@ class DictationUiTest {
         compose.onAllNodesWithText("secret-word", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("仅反馈可见的释义", substring = true).assertCountEquals(0)
         click("dictation-input"); compose.onNodeWithTag("dictation-input").performTextReplacement("my input")
-        screenshot("keyboard")
-        device.setOrientationLeft(); compose.waitForIdle(); waitFor("dictation-input")
-        compose.onNodeWithTag("dictation-input").assertTextContains("my input"); screenshot("landscape")
-        device.setOrientationNatural(); compose.activityRule.scenario.recreate(); waitFor("dictation-input")
+        keyboard(); screenshot("keyboard")
+        rotate(true)
+        compose.onNodeWithTag("dictation-play").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("dictation-submit").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("dictation-input").performScrollTo().performClick()
+        keyboard(); compose.onNodeWithTag("dictation-input").assertTextContains("my input"); screenshot("landscape")
+        rotate(false); compose.activityRule.scenario.recreate(); waitFor("dictation-input")
         compose.onNodeWithTag("dictation-input").assertTextContains("my input")
         compose.onNodeWithTag("dictation-input").performTextReplacement(" SECRET-WORD "); device.pressBack()
         play(); click("dictation-submit"); waitFor("dictation-result")
         compose.onNodeWithTag("dictation-score").assertTextEquals("1 / 1 正确")
-        compose.onNodeWithTag("dictation-original").performScrollTo().assertTextContains("secret-word")
+        compose.onNodeWithTag("dictation-original").performScrollTo().assertTextEquals("原答案：secret-word")
         screenshot("result")
         val saved = runBlocking { app.dictation.attempts.first().single() }
         assertEquals(" SECRET-WORD ", saved.draft.current.input)
