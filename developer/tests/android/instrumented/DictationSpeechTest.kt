@@ -1,6 +1,5 @@
 package org.ielts.evo.android
 
-import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -8,6 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -62,12 +63,14 @@ class DictationSpeechTest {
             for (reason in listOf("background", "headphones", "focus")) {
                 withContext(Dispatchers.Main) { pronunciation.foreground(true); pronunciation.play(reason, "Long running offline speech. ".repeat(100)) }
                 withTimeout(30_000) { pronunciation.events.first { it is PronunciationEvent.Started && it.request == reason } }
-                withContext(Dispatchers.Main) {
-                    when (reason) {
-                        "background" -> pronunciation.foreground(false)
-                        "headphones" -> app.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY).setPackage(app.packageName))
-                        else -> assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(competing))
+                when (reason) {
+                    "background" -> withContext(Dispatchers.Main) { pronunciation.foreground(false) }
+                    "headphones" -> withContext(Dispatchers.IO) {
+                        val output = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).executeShellCommand(
+                            "su 0 am broadcast -a android.media.AUDIO_BECOMING_NOISY -p ${app.packageName}")
+                        check(output.contains("Broadcast completed")) { output }
                     }
+                    else -> withContext(Dispatchers.Main) { assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(competing)) }
                 }
                 val result = withTimeout(10_000) { pronunciation.events.first { it is PronunciationEvent.Completed || it is PronunciationEvent.Failed } }
                 assertTrue(result.toString(), result is PronunciationEvent.Failed); assertEquals(reason, result.request)

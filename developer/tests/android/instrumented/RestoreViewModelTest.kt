@@ -161,6 +161,15 @@ class RestoreViewModelTest {
             store.put("v3-$changed", restarted); runCurrent()
             assertEquals(!changed, restarted.state.value.message!!.contains("完整一致"))
         }
+        for (changed in listOf(false, true)) {
+            val original = elevenTableFixture()
+            repo.current = (if (changed) thirteenTableFixture() else original).localState()
+            journal.record = RestoreOperationRecord("v4-$changed", requireNotNull(before.version4Fingerprint),
+                original.version4Fingerprint(), fingerprintVersion = 4)
+            val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
+            store.put("v4-$changed", restarted); runCurrent()
+            assertEquals(!changed, restarted.state.value.message!!.contains("完整一致"))
+        }
         assertEquals(0, repo.replacements)
     }
     @Test fun disposedOwnersRetainExclusivityUntilCancelledReadCleanupCompletes() = exercise { model, repo, importer, journal, operations, store ->

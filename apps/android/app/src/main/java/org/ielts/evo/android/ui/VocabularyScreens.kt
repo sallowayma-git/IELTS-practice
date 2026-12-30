@@ -32,6 +32,10 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
     val dictationState = dictation?.state?.collectAsStateWithLifecycle()?.value
     val dictationTab = dictationState?.tab == true
     var licenses by remember { mutableStateOf(false) }
+    if (dictationTab && dictationState?.screen == DictationScreen.PRACTICE) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 20.dp)) { DictationScreenContent(requireNotNull(dictation)) }
+        return
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).testTag("vocabulary-screen")) {
         Text("词汇", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
         @OptIn(ExperimentalLayoutApi::class)
@@ -40,7 +44,7 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
             FilterChip(state.savedTab && !dictationTab, { if (dictation != null) dictation.tab(false) { model.tab(true) } else model.tab(true) }, label = { Text("词汇本（${state.entries.size}）") }, modifier = Modifier.testTag("vocabulary-saved-tab"))
             if (dictation != null) FilterChip(dictationTab, { if (!dictationTab) dictation.tab(true) }, label = { Text("听写") }, modifier = Modifier.testTag("vocabulary-dictation-tab"))
         }
-        if (dictationTab && dictation != null) DictationScreenContent(dictation)
+        if (dictationTab) DictationScreenContent(requireNotNull(dictation))
         else if (state.savedTab) {
             OutlinedTextField(state.filter, model::filter, label = { Text("搜索词面、释义或笔记") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("vocabulary-filter"))

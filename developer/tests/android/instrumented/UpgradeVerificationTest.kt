@@ -11,6 +11,15 @@ import org.junit.Test
 
 /** Only reads records seeded by the original distributed APK. No reset or seed. */
 class UpgradeVerificationTest {
+    @Test fun vocabularyRecordsRemainReadable() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<EvoApplication>()
+        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta3")
+        val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "vocabulary-process.json").readText())
+        assertEquals(6, app.database.openHelper.readableDatabase.version)
+        assertEquals(original, app.backups.capture())
+        original.vocabulary.forEach { row -> assertEquals(EvoJson.decodeFromString<VocabularyEntry>(row.entryJson), app.vocabulary.get(row.id)) }
+        assertTrue(app.database.dictationDao().drafts().isEmpty()); assertTrue(app.database.dictationDao().attempts().isEmpty())
+    }
     @Test fun mistakeRecordsRemainReadable() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta2")

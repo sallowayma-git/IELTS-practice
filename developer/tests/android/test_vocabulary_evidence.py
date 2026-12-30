@@ -16,7 +16,7 @@ class VocabularyEvidenceTests(unittest.TestCase):
     def test_retains_all_profiles_and_pins_the_independently_accepted_original(self):
         self.assertEqual(13, len(gate.DEVICE_COUNTS))
         self.assertEqual(350, sum(gate.DEVICE_COUNTS.values()))
-        self.assertEqual(10, len(baselines()["baselines"]))
+        self.assertEqual(10, len([b for b in baselines()["baselines"].values() if b["version_code"] < 10]))
         self.assertEqual(6, len(VOCABULARY_EXPORT_BASELINES)); self.assertEqual(5, len(VOCABULARY_RESTORE_BASELINES))
         source = baselines()["baselines"]["p4-beta2"]
         self.assertEqual((52288940362, 18048161462, 9, 4), tuple(source[k] for k in ("run_id", "artifact_id", "version_code", "room_version")))

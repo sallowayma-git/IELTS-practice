@@ -132,3 +132,22 @@ source, APKs and signatures, with 90-day retention. Package the tested bytes.
 Physical integrated acceptance remains P4-07; statistics and integrated
 compatibility remain P4-05/P4-06. Preserve the existing owner and 2026-12-30
 through 2026-12-31 schedule. This delivery does not accept or close the phase.
+
+## Reproducible speech test preparation
+
+`run_dictation_checks.py` verifies both the downloaded and installed APK against
+the approved digest, then launches eSpeak's exported `DownloadVoiceData` activity.
+Despite its historical name, this activity extracts the APK's bundled
+`R.raw.espeakdata` archive; it does not fetch voice data. The runner waits for
+`version`, `intonations`, `phondata`, `phonindex`, `phontab` and `en_dict` in its
+device-protected resource directory before disabling all non-loopback network
+links. Both the initial and final routing checks must have no default route.
+See the pinned [resource installer source](https://github.com/espeak-ng/espeak-ng/blob/1.52.0/android/src/com/reecedunn/espeak/DownloadVoiceData.java)
+and [resource readiness contract](https://github.com/espeak-ng/espeak-ng/blob/1.52.0/android/src/com/reecedunn/espeak/CheckVoiceData.java).
+
+The test service selects `en-gb` / `en-GB`, requires two distinct completed
+production requests and positive audio/nonzero-byte counts, and writes those
+observations to `offline-tts.json`. Protected noisy-audio broadcasts are injected
+with root only inside the disposable emulator. The application itself requests
+no elevated permission. Production calls the user's installed system voice and
+does not package, fetch or modify eSpeak.

@@ -23,9 +23,13 @@ class DictationViewModelTest {
         var selected: DictationVoice? = null
         var request: String? = null
         var fail = false
+        var initializationTimeout = false
         var stops = 0
         override suspend fun discover() = catalog
-        override suspend fun select(voice: DictationVoice): DictationVoice { check(!fail); return voice.also { selected = it } }
+        override suspend fun select(voice: DictationVoice): DictationVoice {
+            if (initializationTimeout) withTimeout(1000) { delay(2000) }
+            check(!fail); return voice.also { selected = it }
+        }
         override suspend fun play(request: String, text: String) { check(!fail); this.request = request }
         override fun foreground(value: Boolean) {}
         override fun stop() { stops++ }
@@ -151,5 +155,27 @@ class DictationViewModelTest {
         assertEquals(us, OfflineVoicePolicy.preferred(listOf(other, us, voice), "offline", "us"))
         assertEquals(voice, OfflineVoicePolicy.preferred(listOf(other, us, voice), null, null))
         assertEquals(us, OfflineVoicePolicy.preferred(listOf(other, us), null, null))
+    }
+    @Test fun initializationTimeoutAndPlaybackFailureKeepInputAndAllowExplicitRetry() = exercise { h ->
+        h.begin(); h.model.input("retained during failure"); runCurrent()
+        h.speech.initializationTimeout = true; h.model.play(); runCurrent(); advanceTimeBy(1001); runCurrent()
+        assertTrue(h.model.state.value.error!!.contains("超时")); assertNull(h.model.state.value.pending)
+        h.speech.initializationTimeout = false; h.speech.fail = true; h.model.play(); runCurrent()
+        assertNotNull(h.model.state.value.error); assertEquals(0, h.model.state.value.draft!!.current.plays)
+        assertEquals("retained during failure", h.model.state.value.draft!!.current.input)
+        h.speech.fail = false; h.model.play(); runCurrent(); h.speech.done(); runCurrent()
+        assertEquals(1, h.model.state.value.draft!!.current.plays); assertNull(h.model.state.value.error)
+    }
+    @Test fun failedAndSupersededUtterancesNeverUnlockSubmission() = exercise { h ->
+        h.begin(); h.model.play(); runCurrent(); val failed = h.speech.request!!
+        h.speech.stream.tryEmit(PronunciationEvent.Failed(failed, "injected synthesis failure")); runCurrent()
+        assertNull(h.model.state.value.pending); assertEquals(0, h.model.state.value.draft!!.current.plays)
+        h.model.submit(false); runCurrent(); assertFalse(h.model.state.value.draft!!.feedback)
+        h.model.play(); runCurrent(); val current = h.speech.request!!
+        assertNotEquals(failed, current); h.speech.done(failed); runCurrent()
+        assertEquals(0, h.model.state.value.draft!!.current.plays)
+        h.speech.done(current); runCurrent(); assertEquals(1, h.model.state.value.draft!!.current.plays)
+        h.speech.stream.tryEmit(PronunciationEvent.Failed(failed, "late failure")); runCurrent()
+        assertNull(h.model.state.value.error)
     }
 }

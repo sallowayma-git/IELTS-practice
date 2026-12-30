@@ -1,4 +1,31 @@
-# Learning-data backup formats 1, 2, 3 and 4
+# Learning-data backup formats 1–5
+
+P4-04 exports **format 5 / database 6** and imports formats 1–5. The exact
+thirteen-category payload adds `dictationDrafts` and `dictationAttempts` to
+format 4, including empty arrays and matching integer counts. Draft rows contain
+`id`, `revision`, `updatedAt`, and `draftJson`; attempt rows contain `id`,
+`submittedAt`, `correct`, `total`, `durationMs`, and `attemptJson`. Both snapshot
+strings retain their original bytes, fixed question order, frozen vocabulary
+meanings/contexts/source IDs, per-word playback provenance, committed answers,
+comparison policy, timing, input and feedback phase. Source vocabulary may be
+absent. The two tables have no deletion cascade to vocabulary.
+
+Validation checks round identity, disjoint draft/result IDs, unique normalized
+question keys and source IDs, policy-1 scores, completed playback before every
+answer, unchanged future questions, completion phase, time and redundant columns.
+One transaction exports or replaces all thirteen categories and reads them back
+before committing. A last-word submission inserts its immutable result and
+removes only its draft atomically; repeating it returns the same result.
+
+Formats 1–4 populate both dictation categories with empty arrays. Preview and
+final confirmation explicitly warn that this clears local dictation. Original
+normalization and size limits are unchanged. Fingerprint version 5 covers all
+thirteen categories; versions 1–4 retain their frozen serialization and are
+eligible only when both dictation tables are empty, in addition to their prior
+requirements. A successful restore invalidates playback and pending writes in
+the previous generation. See [dictation recovery](DICTATION_RECOVERY.md).
+
+The following details document the retained format-4 contract.
 
 P4-03 exports **format 4 / database 5** and imports all four formats. It retains
 the ten format-3 categories below and adds `vocabulary`, including an empty

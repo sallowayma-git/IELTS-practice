@@ -31,6 +31,13 @@ class DictationUiTest {
     }
     @Before fun prepare() {
         app.database.clearAllTables(); waitFor("library-list")
+        InstrumentationRegistry.getArguments().getString("dictationFont")?.let {
+            assertEquals(it.toFloat(), compose.activity.resources.configuration.fontScale, .01f)
+        }
+        InstrumentationRegistry.getArguments().getString("dictationNight")?.let {
+            val night = compose.activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+            assertEquals(if (it == "yes") android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO, night)
+        }
         runBlocking { app.vocabulary.collect(dictationVocabulary("secret-word", "仅反馈可见的释义"), app.database.operations.generation.value) }
         compose.onNodeWithTag("nav-VOCABULARY").performClick()
         compose.onNodeWithTag("vocabulary-dictation-tab").performClick(); waitFor("dictation-new")
@@ -52,9 +59,11 @@ class DictationUiTest {
     @Test fun keyboardRotationDarkAndLargeTextKeepAnswerHiddenUntilCommittedResult() {
         start()
         compose.onNodeWithTag("dictation-submit").assertIsNotEnabled()
+        compose.onNodeWithTag("dictation-play").assertHasClickAction()
+        compose.onNodeWithTag("dictation-unknown").assertIsNotEnabled()
         compose.onAllNodesWithText("secret-word", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("仅反馈可见的释义", substring = true).assertCountEquals(0)
-        click("dictation-input"); compose.onNodeWithTag("dictation-input").performTextInput("my input")
+        click("dictation-input"); compose.onNodeWithTag("dictation-input").performTextReplacement("my input")
         screenshot("keyboard")
         device.setOrientationLeft(); compose.waitForIdle(); waitFor("dictation-input")
         compose.onNodeWithTag("dictation-input").assertTextContains("my input"); screenshot("landscape")
@@ -85,7 +94,8 @@ class DictationUiTest {
         compose.onNodeWithTag("dictation-draft-${drafts.first().id}").performScrollTo()
         compose.runOnIdle { model.requestDelete(DictationDeletion(draft = drafts.first())) }
         compose.onNodeWithText("保留").performClick(); assertEquals(2, runBlocking { app.dictation.drafts.first().size })
-        compose.runOnIdle { model.requestDelete(DictationDeletion(draft = drafts.first())) }; click("dictation-confirm-delete")
+        compose.runOnIdle { model.requestDelete(DictationDeletion(draft = drafts.first())) }
+        compose.onNodeWithTag("dictation-confirm-delete").performClick()
         compose.waitUntil(10_000) { model.state.value.drafts.size == 1 }
         assertEquals(drafts.last().id, runBlocking { app.dictation.drafts.first().single().id })
     }

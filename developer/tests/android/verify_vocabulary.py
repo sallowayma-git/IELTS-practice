@@ -91,7 +91,7 @@ def devices(root, metadata):
     return found
 
 
-def upgrades(root, metadata):
+def upgrades(root, metadata, target_version=5, export_baselines=VOCABULARY_EXPORT_BASELINES):
     registry = baselines()["baselines"]
     expected = {(api, name) for api in ("26", "37") for name in registry}
     found, forward = {}, []
@@ -115,33 +115,33 @@ def upgrades(root, metadata):
         before = database_snapshot(directory / "before")
         after = database_snapshot(directory / "after")
         require(before["room_version"] == spec["room_version"], "Incorrect original schema")
-        require(report["comparison"] == compare_snapshots(before, after, target_version=5), "Changed upgrade comparison")
-        require(report["restart_comparison"] == compare_snapshots(before, database_snapshot(directory / "restart"), target_version=5), "Changed restart comparison")
+        require(report["comparison"] == compare_snapshots(before, after, target_version=target_version), "Changed upgrade comparison")
+        require(report["restart_comparison"] == compare_snapshots(before, database_snapshot(directory / "restart"), target_version=target_version), "Changed restart comparison")
         exported = database_snapshot(directory / "roundtrip-export-source")
-        compare_snapshots(after, exported, target_version=5)
+        compare_snapshots(after, exported, target_version=target_version)
         require(report["roundtrip_export"] == verify_export(directory / "upgraded-export.zip", exported, metadata), "Changed upgraded export")
         empty = database_snapshot(directory / "roundtrip-empty")
         require(not any(t["rows"] for t in empty["tables"].values()) and empty["preferences_sha256"] == after["preferences_sha256"], "Incomplete empty replacement")
         for field, name in (("roundtrip_comparison", "roundtrip-restored"), ("roundtrip_restart", "roundtrip-restart")):
-            require(report[field] == compare_snapshots(after, database_snapshot(directory / name), target_version=5), "Changed roundtrip comparison")
-        if key[1] in VOCABULARY_EXPORT_BASELINES:
+            require(report[field] == compare_snapshots(after, database_snapshot(directory / name), target_version=target_version), "Changed roundtrip comparison")
+        if key[1] in export_baselines:
             commands(report, {"export-in-original-app", "restore-original-export", "restart-original-restore"})
             archive = directory / "original-export.zip"
             source = database_snapshot(directory / "original-export-source")
             require(report["original_export"] == verify_export(archive, source, spec), "Original export changed")
             restored = database_snapshot(directory / "restored-original-backup")
             final = database_snapshot(directory / "after-ui")
-            compare_snapshots(dict(source, preferences_sha256=final["preferences_sha256"]), restored, target_version=5)
+            compare_snapshots(dict(source, preferences_sha256=final["preferences_sha256"]), restored, target_version=target_version)
             require(report["original_backup_payload"] == verify_export(archive, restored, spec), "Restored original bytes changed")
-            compare_snapshots(restored, database_snapshot(directory / "restored-original-backup-restart"), target_version=5)
+            compare_snapshots(restored, database_snapshot(directory / "restored-original-backup-restart"), target_version=target_version)
             forward.append({"api": key[0], "baseline": key[1], "archive_sha256": sha256(archive)})
         found[key] = {"api": key[0], "baseline": key[1], "before": snapshot_summary(before), "after": snapshot_summary(after)}
-    require(set(found) == expected, "All twenty original-APK upgrades are required")
+    require(set(found) == expected, "Every registered original-APK upgrade is required")
     return list(found.values()), forward
 
 
-def rejections(root, metadata):
-    expected = {(api, name) for api in ("26", "37") for name in VOCABULARY_RESTORE_BASELINES}
+def rejections(root, metadata, format_version=4, restore_baselines=VOCABULARY_RESTORE_BASELINES):
+    expected = {(api, name) for api in ("26", "37") for name in restore_baselines}
     found = {}
     for path in Path(root).rglob("backup-compatibility-report.json"):
         report = read(path); directory = path.parent
@@ -164,13 +164,16 @@ def rejections(root, metadata):
         exported = verify_export(archive, source, metadata)
         require(exported == report["source_export"] == source_report["export"] and
                 report["transferred_archive_sha256"] == sha256(archive), "Transferred backup differs")
-        require(exported["manifest"]["formatVersion"] == 4 and all(exported["manifest"]["counts"][k] > 0 for k in ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts", "vocabulary")), "New-format test lacks real set data")
+        required_categories = ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts", "vocabulary")
+        if format_version >= 5:
+            required_categories += ("dictationDrafts", "dictationAttempts")
+        require(exported["manifest"]["formatVersion"] == format_version and all(exported["manifest"]["counts"][k] > 0 for k in required_categories), "New-format test lacks populated learning categories")
         original_archive(directory.parent.parent / "baseline/original-artifact.zip", spec)
         before = database_snapshot(directory / "before")
         for field, name in (("rejection_comparison", "rejected"), ("restart_comparison", "restart")):
             require(report[field] == compare_snapshots(before, database_snapshot(directory / name), target_version=spec["room_version"]), "Rejection changed old data")
         found[key] = {"api": key[0], "receiver": key[1], "archive_sha256": sha256(archive), "data_unchanged": True}
-    require(set(found) == expected, "All ten old-app rejection paths are required")
+    require(set(found) == expected, "Every supported old-app rejection path is required")
     return list(found.values())
 
 
@@ -214,7 +217,7 @@ def vocabulary_snapshots(directory, metadata):
         return value
     target = capture("vocabulary-roundtrip")
     exported = verify_export(directory / "vocabulary-roundtrip.zip", target, metadata)
-    require(all(n > 0 for n in exported["manifest"]["counts"].values()), "Eleven-category roundtrip must populate every category")
+    require(all(n > 0 for k, n in exported["manifest"]["counts"].items() if k not in ("dictationDrafts", "dictationAttempts")), "Eleven-category roundtrip must populate every vocabulary-era category")
     before = capture("vocabulary-before-restart")
     after = capture("vocabulary-after-restart")
     for table in before["tables"]:

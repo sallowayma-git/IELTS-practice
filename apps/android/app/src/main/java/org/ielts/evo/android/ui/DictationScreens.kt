@@ -2,7 +2,7 @@ package org.ielts.evo.android.ui
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -99,7 +99,7 @@ fun DictationScreenContent(model: DictationViewModel) {
                         } else Text("从全部收藏随机抽取；不足时使用全部不同词面。")
                     }
                     if (state.count == null) items(state.filtered, key = { it.id }) { entry ->
-                        Row(Modifier.fillMaxWidth().clickable(enabled, role = Role.Checkbox) { model.toggle(entry) }
+                        Row(Modifier.fillMaxWidth().toggleable(entry.id in state.selected, enabled = enabled, role = Role.Checkbox) { model.toggle(entry) }
                             .padding(vertical = 8.dp).testTag("dictation-select-${entry.id}")) {
                             Checkbox(entry.id in state.selected, onCheckedChange = null, enabled = enabled)
                             Column(Modifier.weight(1f).padding(start = 8.dp)) { Text(entry.word); Text(entry.meaning) }

@@ -12,7 +12,8 @@ assert {"org.ielts.evo.android.ReadingScorerTest", "org.ielts.evo.android.Practi
 assert {"org.ielts.evo.android.ReadingSetTest", "org.ielts.evo.android.BackupV2Test"} <= classes, classes
 assert "org.ielts.evo.android.MistakeReviewTest" in classes, classes
 assert {"org.ielts.evo.android.VocabularyTest", "org.ielts.evo.android.BackupV4Test"} <= classes, classes
+assert {"org.ielts.evo.android.DictationTest", "org.ielts.evo.android.DictationViewModelTest", "org.ielts.evo.android.BackupV5Test"} <= classes, classes
 count = sum(int(s.attrib["tests"]) for s in suites)
-assert count >= 62, f"Expected at least 62 JVM tests, found {count}"
+assert count >= 81, f"Expected at least 81 JVM tests, found {count}"
 assert all(int(s.attrib.get("failures", 0)) == 0 and int(s.attrib.get("errors", 0)) == 0 and int(s.attrib.get("skipped", 0)) == 0 for s in suites)
 print(f"Verified {count} executed JVM tests with no failures or skips")

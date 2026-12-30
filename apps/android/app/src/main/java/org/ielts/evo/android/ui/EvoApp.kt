@@ -20,6 +20,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
     val restoreState by restores.state.collectAsStateWithLifecycle()
     val mistakeState = mistakes?.state?.collectAsStateWithLifecycle()?.value
     val dictationState = dictation?.state?.collectAsStateWithLifecycle()?.value
+    val dictationPracticing = state.screen == Screen.VOCABULARY && dictationState?.tab == true && dictationState.screen == DictationScreen.PRACTICE
     LaunchedEffect(state.screen) { mistakes?.visible(state.screen == Screen.MISTAKES) }
     LaunchedEffect(state.screen) { dictation?.visible(state.screen == Screen.VOCABULARY) }
     val focus = LocalFocusManager.current
@@ -47,8 +48,8 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
         Scaffold(
             modifier = Modifier.fillMaxSize().imePadding(),
             bottomBar = {
-                if (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.VOCABULARY, Screen.SETTINGS) ||
-                    (state.screen == Screen.MISTAKES && mistakeState?.screen == MistakeScreen.LIST)) {
+                if (!dictationPracticing && (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.VOCABULARY, Screen.SETTINGS) ||
+                    (state.screen == Screen.MISTAKES && mistakeState?.screen == MistakeScreen.LIST))) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         (listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录") +
                             (if (mistakes != null) listOf(Screen.MISTAKES to "错题") else emptyList()) +
