@@ -385,6 +385,7 @@ def main():
                    extra_args=("-e", "expectedFontScale", (font if args.adaptation_profile else "2.0" if args.large_font_only else "1.0")))
         instrument("vocabulary-layout", "org.ielts.evo.android.VocabularyUiTest#vocabularyControlsRemainReachableWithKeyboardRotationDarkAndConfiguredFont",
                    extra_args=("-e", "expectedFontScale", (font if args.adaptation_profile else "2.0" if args.large_font_only else "1.0")))
+        instrument("statistics-layout", "org.ielts.evo.android.StatisticsUiTest", expected_tests=3)
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True
     except Exception:

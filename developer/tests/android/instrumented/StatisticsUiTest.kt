@@ -1,6 +1,7 @@
 package org.ielts.evo.android
 
 import android.graphics.Bitmap
+import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -58,7 +59,15 @@ class StatisticsUiTest {
         compose.activityRule.scenario.recreate(); waitFor("history-list")
         compose.onNodeWithTag("records-statistics-tab").performClick()
         compose.onNodeWithTag("statistics-range-SEVEN_DAYS").assertIsSelected()
-        device.setOrientationLeft(); compose.waitForIdle(); screenshot("landscape")
+        device.setOrientationLeft()
+        compose.waitUntil(15_000) {
+            compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+                device.displayWidth > device.displayHeight &&
+                compose.onAllNodesWithTag("statistics-list").fetchSemanticsNodes(atLeastOneRootRequired = false)
+                    .singleOrNull()?.boundsInRoot?.let { it.width > it.height } == true
+        }
+        reveal("statistics-reading"); compose.onNodeWithTag("statistics-reading").assertIsDisplayed()
+        screenshot("landscape")
         reveal("statistics-clear-lookup"); compose.onNodeWithTag("statistics-clear-lookup").performClick()
         compose.onNode(hasText("包含当前日期筛选以外的数据", substring = true)).assertExists()
         compose.onNodeWithTag("statistics-confirm-clear").performClick()

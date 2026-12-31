@@ -1,4 +1,21 @@
-# Learning-data backup formats 1–5
+# Learning-data backup formats 1–6
+
+P4-05 exports **format 6 / database 7** and imports formats 1–6. It adds
+`vocabularyStudy` to the thirteen categories below, including an empty array and
+matching integer count. Each record preserves `id`, `kind`, `entryId`, `lookupKey`,
+`startedAt`, `updatedAt`, `durationMs` and `revision`. UUIDs, source types, normalized
+lookup keys, nonnegative cumulative values, chronology and saved-entry references
+are checked before preview. Deleting an entry cascades to its detail timing;
+independent lookup records have no saved-entry reference.
+
+Export, atomic replacement and pre-commit readback cover all fourteen categories.
+No history is given an invented viewing duration. Formats 1–5 produce an empty
+timing category and explicitly warn about clearing local timing in both preview
+and final confirmation. Fingerprint 6 covers all fourteen categories. Original
+fingerprints 1–5 keep their exact serialization and eligibility rules and also
+require empty vocabulary timing. See [statistics recovery](STATISTICS_RECOVERY.md).
+
+The following details document the retained format-5 contract.
 
 P4-04 exports **format 5 / database 6** and imports formats 1–5. The exact
 thirteen-category payload adds `dictationDrafts` and `dictationAttempts` to

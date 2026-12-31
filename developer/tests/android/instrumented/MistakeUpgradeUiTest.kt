@@ -19,12 +19,14 @@ class MistakeUpgradeUiTest {
         fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         compose.waitUntil(20_000) { exists("library-list") }
         compose.onNodeWithTag("nav-HISTORY").performClick()
+        compose.onNodeWithTag("records-history-tab").performClick()
         val set = runBlocking { app.repository.history.first().single { it.kind == "set" } }
         compose.waitUntil(10_000) { exists("history-count") }
         compose.onNodeWithTag("history-${set.key}").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("set-review-score") }
         compose.onNodeWithTag("set-review-score").assertTextEquals("0 / 40")
         compose.onNodeWithTag("review-history").performClick()
+        compose.onNodeWithTag("records-history-tab").performClick()
         compose.waitUntil(10_000) { exists("nav-MISTAKES") }
         compose.onNodeWithTag("nav-MISTAKES").performClick()
         compose.waitUntil(10_000) { exists("mistake-item") }

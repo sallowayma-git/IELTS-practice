@@ -25,10 +25,12 @@ class OriginalBackupRestoreTest {
         "p4-beta1" -> "0.3.0-beta.1（8）"
         "p4-beta2" -> "0.3.0-beta.2（9）"
         "p4-beta3" -> "0.3.0-beta.3（10）"
+        "p4-beta4" -> "0.3.0-beta.4（11）"
         else -> error("An original export-capable baseline must be selected")
     }
     private fun expected() = when (InstrumentationRegistry.getArguments().getString("upgradeBaseline")) {
         "p4-beta3" -> elevenTableFixture()
+        "p4-beta4" -> thirteenTableFixture()
         "p4-beta2" -> tenTableFixture()
         "p4-beta1" -> sixTableFixture().backfillMistakes()
         else -> backupFixture().backfillMistakes()
@@ -55,6 +57,7 @@ class OriginalBackupRestoreTest {
             val draft = app.dictation.create(listOf(selected), dictationTestVoice, null, generation).heard(dictationTestVoice)
             app.dictation.save(draft, generation); app.dictation.submit(draft, true, generation)
             app.dictation.create(listOf(selected), dictationTestVoice, null, generation)
+            app.database.vocabularyStudyDao().insert(org.ielts.evo.android.data.VocabularyStudyEntity.from(fourteenTableFixture().vocabularyStudy.first { it.kind == "lookup" }))
         }
         val before = runBlocking { app.backups.capture() }
         assertNotEquals(expected(), before)
@@ -66,12 +69,16 @@ class OriginalBackupRestoreTest {
         selectBackupDocument(device, By.text(Pattern.compile("IELTS-EVO-learning-backup-.*\\.zip")))
         waitFor("restore-preview")
         compose.onNode(hasText("来源版本：$version", substring = true)).assertExists()
-        if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") != "p4-beta3")
+        if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") !in setOf("p4-beta3", "p4-beta4"))
             compose.onNode(hasText("清空本机词汇", substring = true)).assertExists()
-        compose.onNode(hasText("清空本机全部听写", substring = true)).assertExists()
+        if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") != "p4-beta4")
+            compose.onNode(hasText("清空本机全部听写", substring = true)).assertExists()
+        compose.onNode(hasText("清空本机全部查词和词条详情计时", substring = true)).assertExists()
         assertEquals(before, runBlocking { app.backups.capture() })
         action("restore-review-confirm")
-        compose.onNode(hasText("本机全部听写草稿和结果将清空", substring = true)).assertExists()
+        if (InstrumentationRegistry.getArguments().getString("upgradeBaseline") != "p4-beta4")
+            compose.onNode(hasText("本机全部听写草稿和结果将清空", substring = true)).assertExists()
+        compose.onNode(hasText("本机全部查词和词条详情计时将清空", substring = true)).assertExists()
         compose.onNodeWithTag("restore-confirm").performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("restore-status") and hasText("已完整恢复", substring = true))

@@ -58,6 +58,7 @@ class UpgradeUiTest {
         compose.onNodeWithTag("leave-practice").performClick()
         waitFor("library-list")
         compose.onNodeWithTag("nav-HISTORY").performClick()
+        compose.onNodeWithTag("records-history-tab").performClick()
         waitFor("history-list")
         compose.onNodeWithTag("history-list").performScrollToNode(hasTestTag("history-${attempt.id}"))
         compose.onNodeWithTag("history-${attempt.id}").performClick()

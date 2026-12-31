@@ -23,7 +23,7 @@ class RestoreProcessTest {
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val stage get() = requireNotNull(InstrumentationRegistry.getArguments().getString("restoreStage"))
     private val signal get() = File(app.filesDir, "restore-test-ready")
-    private fun fixture() = if (InstrumentationRegistry.getArguments().getString("dictationRestore") == "true") thirteenTableFixture() else elevenTableFixture()
+    private fun fixture() = if (InstrumentationRegistry.getArguments().getString("statisticsRestore") == "true") fourteenTableFixture() else if (InstrumentationRegistry.getArguments().getString("dictationRestore") == "true") thirteenTableFixture() else elevenTableFixture()
     private fun old() = fixture().let { fixture -> fixture.copy(
         drafts = fixture.drafts.map { it.copy(draftJson = it.draftJson + "\n") },
         attempts = emptyList(),
@@ -52,7 +52,7 @@ class RestoreProcessTest {
         val target = fixture()
         assertEquals(old(), app.backups.capture())
         if (stage == "reading") {
-            app.restoreJournal.begin(RestoreOperationRecord("reading-test", before, fingerprintVersion = 5))
+            app.restoreJournal.begin(RestoreOperationRecord("reading-test", before, fingerprintVersion = 6))
             val bytes = restoreTestArchive(target)
             val importer = FileBackupImporter(File(app.cacheDir, "learning-restore-staging"), BackupSource {
                 object : ByteArrayInputStream(bytes) {
@@ -67,7 +67,7 @@ class RestoreProcessTest {
             }, BuildConfig.APPLICATION_ID)
             importer.prepare("test-source")
         } else {
-            app.restoreJournal.begin(RestoreOperationRecord("process-test", before, target.fingerprint(), fingerprintVersion = 5))
+            app.restoreJournal.begin(RestoreOperationRecord("process-test", before, target.fingerprint(), fingerprintVersion = 6))
             if (stage == "transaction") {
                 app.database.withTransaction {
                     app.restoreRepository.replace(target, before)

@@ -121,6 +121,17 @@
       "version_code": 9,
       "version_name": "0.3.0-beta.2",
       "room_version": 4
+    },
+    "p4-beta4": {
+      "source_commit": "dee953df880c1c5b916585be8ae20dbb050df394",
+      "run_id": 52799699705,
+      "artifact_id": 18261016933,
+      "artifact_sha256": "2cd3edeec863252c3fa83567712e867d43251b3a67dba0b751637fa679ac8859",
+      "apk_sha256": "e9eb81b592fe1cb5670d871358b42397d17619cae89c08405f75707d9a95780c",
+      "test_apk_sha256": "cfba7ff00ebfa208afa016ed51518181a57de06bc4b1182cf01e574f29a3cea9",
+      "version_code": 11,
+      "version_name": "0.3.0-beta.4",
+      "room_version": 6
     }
   }
 }

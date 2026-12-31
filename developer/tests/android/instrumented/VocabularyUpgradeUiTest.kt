@@ -26,6 +26,6 @@ class VocabularyUpgradeUiTest {
         val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(directory, "upgrade-vocabulary.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }; image.recycle()
-        assertEquals(original, runBlocking { app.backups.capture() })
+        assertEquals(original, runBlocking { app.backups.capture() }.copy(vocabularyStudy = emptyList()))
     }
 }

@@ -11,11 +11,21 @@ import org.junit.Test
 
 /** Only reads records seeded by the original distributed APK. No reset or seed. */
 class UpgradeVerificationTest {
+    @Test fun dictationRecordsRemainReadable() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<EvoApplication>()
+        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta4")
+        val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "dictation-process-expected.json").readText())
+        assertEquals(7, app.database.openHelper.readableDatabase.version)
+        assertEquals(original, app.backups.capture())
+        original.dictationDrafts.forEach { assertEquals(EvoJson.decodeFromString<DictationDraft>(it.draftJson), app.dictation.load(it.id)) }
+        assertTrue(app.database.vocabularyStudyDao().records().isEmpty())
+        assertEquals(original, app.backups.capture())
+    }
     @Test fun vocabularyRecordsRemainReadable() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta3")
         val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "vocabulary-process.json").readText())
-        assertEquals(6, app.database.openHelper.readableDatabase.version)
+        assertEquals(7, app.database.openHelper.readableDatabase.version)
         assertEquals(original, app.backups.capture())
         original.vocabulary.forEach { row -> assertEquals(EvoJson.decodeFromString<VocabularyEntry>(row.entryJson), app.vocabulary.get(row.id)) }
         assertTrue(app.database.dictationDao().drafts().isEmpty()); assertTrue(app.database.dictationDao().attempts().isEmpty())
@@ -24,7 +34,7 @@ class UpgradeVerificationTest {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta2")
         val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "mistake-process.json").readText())
-        assertEquals(6, app.database.openHelper.readableDatabase.version)
+        assertEquals(7, app.database.openHelper.readableDatabase.version)
         assertEquals(original, app.backups.capture()); assertTrue(app.database.vocabularyDao().backup().isEmpty())
         val saved = EvoJson.decodeFromString<MistakeReviewDraft>(original.reviewDrafts.single().draftJson)
         val detail = app.mistakes.detail(saved.mistakeId)
@@ -35,7 +45,7 @@ class UpgradeVerificationTest {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta1")
         val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "reading-set-process.json").readText())
-        assertEquals(6, app.database.openHelper.readableDatabase.version)
+        assertEquals(7, app.database.openHelper.readableDatabase.version)
         assertEquals(original.backfillMistakes(), app.backups.capture())
         val row = original.setDrafts.single()
         assertEquals(EvoJson.decodeFromString<SetDraft>(row.draftJson), app.sets.openDraft(row.setId).draft)
@@ -50,7 +60,7 @@ class UpgradeVerificationTest {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         val baseline = InstrumentationRegistry.getArguments().getString("upgradeBaseline")
         require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3", "p3-beta4", "p3-beta5", "p3-stable"))
-        assertEquals(6, app.database.openHelper.readableDatabase.version)
+        assertEquals(7, app.database.openHelper.readableDatabase.version)
         val session = app.repository.openDraft("p2-high-235")
         assertEquals(listOf("Siberian polecat"), session.draft.answers["q1"])
         assertEquals(setOf("q1"), session.draft.marked)
