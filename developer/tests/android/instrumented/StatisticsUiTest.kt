@@ -61,15 +61,23 @@ class StatisticsUiTest {
         compose.activityRule.scenario.recreate(); waitFor("history-list")
         compose.onNodeWithTag("records-statistics-tab").performClick()
         compose.onNodeWithTag("statistics-range-SEVEN_DAYS").assertIsSelected()
-        device.setOrientationLeft()
-        compose.waitUntil(15_000) {
-            compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-                device.displayWidth > device.displayHeight &&
-                compose.onAllNodesWithTag("statistics-list").fetchSemanticsNodes(atLeastOneRootRequired = false)
-                    .singleOrNull()?.boundsInRoot?.let { it.width > it.height } == true
+        val orientations = mutableSetOf<Int>()
+        for (rotation in listOf(android.view.Surface.ROTATION_0, android.view.Surface.ROTATION_90)) {
+            if (rotation == android.view.Surface.ROTATION_0) device.setOrientationNatural() else device.setOrientationLeft()
+            compose.waitUntil(15_000) { device.displayRotation == rotation }
+            // The retained wide-window profile has a landscape natural display.
+            val landscape = device.displayWidth > device.displayHeight
+            val expected = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+            compose.waitUntil(15_000) { compose.activity.resources.configuration.orientation == expected }
+            orientations += expected
+            reveal("statistics-range-SEVEN_DAYS"); compose.onNodeWithTag("statistics-range-SEVEN_DAYS").assertIsSelected()
+            reveal("statistics-reading"); compose.onNodeWithTag("statistics-reading").assertIsDisplayed()
+            val cardWidth = compose.onNodeWithTag("statistics-reading").fetchSemanticsNode().boundsInRoot.width
+            val listWidth = compose.onNodeWithTag("statistics-list").fetchSemanticsNode().boundsInRoot.width
+            assertTrue("Statistics cards must not form more than two columns", cardWidth * 3 > listWidth)
+            screenshot(if (landscape) "landscape" else "portrait")
         }
-        reveal("statistics-reading"); compose.onNodeWithTag("statistics-reading").assertIsDisplayed()
-        screenshot("landscape")
+        assertEquals(setOf(Configuration.ORIENTATION_PORTRAIT, Configuration.ORIENTATION_LANDSCAPE), orientations)
         reveal("statistics-clear-lookup"); compose.onNodeWithTag("statistics-clear-lookup").performClick()
         compose.onNode(hasText("包含当前日期筛选以外的数据", substring = true)).assertExists()
         compose.onNodeWithTag("statistics-confirm-clear").performClick()

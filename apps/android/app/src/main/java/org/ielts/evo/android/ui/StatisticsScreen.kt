@@ -36,7 +36,10 @@ fun RecordsScreen(state: EvoUiState, reading: EvoViewModel, model: StatisticsVie
 @Composable
 fun StatisticsScreen(state: StatisticsUiState, model: StatisticsViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    LazyVerticalGrid(columns = GridCells.Adaptive(320.dp), modifier = Modifier.fillMaxSize().testTag("statistics-list"),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Two 320 dp cards, 24 dp side padding and one 16 dp gap.
+    val columns = if (maxWidth >= 704.dp) 2 else 1
+    LazyVerticalGrid(columns = GridCells.Fixed(columns), modifier = Modifier.fillMaxSize().testTag("statistics-list"),
         contentPadding = PaddingValues(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,6 +87,7 @@ fun StatisticsScreen(state: StatisticsUiState, model: StatisticsViewModel) {
                     modifier = Modifier.testTag("statistics-rules-content"), style = MaterialTheme.typography.bodyMedium)
             }
         }
+    }
     }
     if (state.confirmingClear) AlertDialog(onDismissRequest = model::cancelClear,
         title = { Text("清除全部查词计时？") }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
