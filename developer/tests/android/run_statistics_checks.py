@@ -32,6 +32,7 @@ def execute(args):
         adb.run("screen-size", "shell", "wm", "size", "1080x2400")
         adb.run("screen-density", "shell", "wm", "density", "420")
         adb.run("airplane", "shell", "settings", "put", "global", "airplane_mode_on", "1")
+        adb.run("airplane-broadcast", "shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "true")
         adb.run("disable-network-links", "shell", 'for link in /sys/class/net/*; do iface=${link##*/}; if [ "$iface" != lo ]; then ip link set "$iface" down; fi; done')
         if adb.run("verify-no-default-route", "shell", "ip", "route", "show", "default"):
             raise ValueError("Statistics verification must be offline")

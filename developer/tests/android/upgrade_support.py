@@ -175,6 +175,9 @@ class Adb:
 
     def stop(self):
         self.run("force-stop", "shell", "am", "force-stop", PACKAGE)
+        # ActivityManager may still reap same-UID processes after the main PID
+        # disappears. Let that cleanup finish before starting run-as readers.
+        time.sleep(0.5)
         if self.run("verify-stopped", "shell", "pidof", PACKAGE, missing=True):
             raise ValueError("Application must be stopped for a consistent snapshot")
 

@@ -28,6 +28,8 @@ class StatisticsUiTest {
     private fun waitFor(tag: String) = compose.waitUntil(30_000) { exists(tag) }
     private fun reveal(tag: String) { compose.onNodeWithTag("statistics-list").performScrollToNode(hasTestTag(tag)) }
     private fun screenshot(name: String) {
+        compose.waitForIdle()
+        SystemClock.sleep(500)
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(directory, "statistics-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }; bitmap.recycle()

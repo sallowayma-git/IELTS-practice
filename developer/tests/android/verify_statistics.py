@@ -30,7 +30,7 @@ def statistics_devices(root, metadata):
         require(api in ("26", "37") and api not in found, "Unexpected or duplicate statistics API")
         require(report.get("passed") and report.get("build") == metadata and report.get("device_kind") == "emulator" and report.get("offline"), "Failed or mismatched statistics evidence")
         require(report.get("window_preflight", {}).get("passed"), "Missing stable window preparation")
-        commands(report, {"verify-no-default-route", "verify-still-offline", "installed-apk"})
+        commands(report, {"airplane-broadcast", "disable-network-links", "verify-no-default-route", "verify-still-offline", "installed-apk"})
         for name in ("verify-no-default-route", "verify-still-offline"):
             rows = [row for row in report["commands"] if row["name"] == name]
             require(len(rows) == 1 and not (directory / "logs" / rows[0]["log"]).read_text().strip(), "Offline route evidence is missing")
