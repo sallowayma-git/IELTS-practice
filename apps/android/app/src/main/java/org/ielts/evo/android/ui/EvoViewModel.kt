@@ -61,6 +61,7 @@ class EvoViewModel(
     private data class Save(val draft: Draft?, val completion: CompletableDeferred<Boolean>? = null, val setDraft: SetDraft? = null)
     private val saves = Channel<Save>(Channel.UNLIMITED)
     private var foreground = false
+    private var obscured = false
     private var clock = PracticeClock()
 
     init {
@@ -111,7 +112,7 @@ class EvoViewModel(
                 delay(1000)
                 if (mutableState.value.session != null && mutableState.value.screen == Screen.PRACTICE) {
                     mutableState.update { it.copy(elapsedMs = clock.elapsed(nowMs())) }
-                    if (++ticks % 5 == 0 && foreground && !mutableState.value.busy && !mutableState.value.session!!.draft.manuallyPaused) {
+                    if (++ticks % 5 == 0 && !obscured && foreground && !mutableState.value.busy && !mutableState.value.session!!.draft.manuallyPaused) {
                         edit { it }
                     }
                 }
@@ -218,9 +219,9 @@ class EvoViewModel(
         try {
             val session = repository.openDraft(assetId)
             clock = PracticeClock(session.draft.durationMs)
-            clock.setActive(foreground && !session.draft.manuallyPaused, nowMs())
             mutableState.update { it.copy(screen = Screen.PRACTICE, session = session, setSession = null, setReview = null, review = null, busy = false,
                 elapsedMs = session.draft.durationMs, savedRevision = session.draft.revision, saveError = null, jumpSerial = 0) }
+            reconcileClock()
         } catch (e: Exception) { if (e is CancellationException) throw e; mutableState.update { it.copy(busy = false, error = "无法打开练习，请重试。") } }
     }
 
@@ -230,10 +231,10 @@ class EvoViewModel(
         try {
             val session = requireNotNull(setRepository).openDraft(setId)
             clock = PracticeClock(session.draft.durationMs)
-            clock.setActive(foreground && !session.draft.manuallyPaused, nowMs())
             mutableState.update { it.copy(screen = Screen.PRACTICE, setSession = session, session = session.active(),
                 review = null, setReview = null, busy = false, elapsedMs = session.draft.durationMs,
                 savedRevision = session.draft.revision, saveError = null, jumpSerial = 0) }
+            reconcileClock()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             mutableState.update { it.copy(busy = false, error = "无法打开套题，请重试。") }
@@ -321,8 +322,9 @@ class EvoViewModel(
     fun togglePause() {
         val draft = mutableState.value.session?.draft ?: return
         if (mutableState.value.busy) return
-        clock.setActive(foreground && draft.manuallyPaused, nowMs())
+        clock.setActive(false, nowMs())
         edit { it.copy(manuallyPaused = !it.manuallyPaused) }
+        reconcileClock()
     }
     fun foreground(active: Boolean) {
         foreground = active
@@ -330,10 +332,12 @@ class EvoViewModel(
         if (!active) edit { it }
     }
 
+    fun obscured(value: Boolean) { obscured = value; reconcileClock(); if (value) edit { it } }
+
     private fun reconcileClock() {
         val current = mutableState.value
         clock.setActive(
-            foreground && current.screen == Screen.PRACTICE && !current.busy && current.session?.draft?.manuallyPaused == false,
+            !obscured && foreground && current.screen == Screen.PRACTICE && !current.busy && current.session?.draft?.manuallyPaused == false,
             nowMs(),
         )
     }
@@ -367,7 +371,7 @@ class EvoViewModel(
             mutableState.update { it.withDraft(draft).copy(busy = true) }
             if (!flush(draft)) {
                 mutableState.update { it.copy(busy = false) }
-                clock.setActive(foreground && !draft.manuallyPaused, nowMs())
+                reconcileClock()
                 return@launch
             }
         }
@@ -384,7 +388,7 @@ class EvoViewModel(
         mutableState.update { it.withDraft(draft).copy(busy = true) }
         if (!flush(draft)) {
             mutableState.update { it.copy(busy = false) }
-            clock.setActive(foreground && !draft.manuallyPaused, nowMs())
+            reconcileClock()
             return@launch
         }
         try {
@@ -396,7 +400,7 @@ class EvoViewModel(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             mutableState.update { it.copy(busy = false, error = "提交失败，草稿已保留。请重试。") }
-            clock.setActive(foreground && !draft.manuallyPaused, nowMs())
+            reconcileClock()
         }
     }
 

@@ -107,6 +107,7 @@ class ReadingSetUiTest {
         compose.onNodeWithTag("review-toggle-passage").performClick()
         compose.onNodeWithTag("passage-list").assertExists()
         compose.onNodeWithTag("review-history").performClick()
+        compose.onNodeWithTag("records-history-tab").performClick()
         compose.waitUntil(10_000) { exists("history-count") }
         compose.onNodeWithTag("history-count").assertTextEquals("1 次练习记录")
         val record = runBlocking { app.repository.history.first().single() }

@@ -21,6 +21,7 @@ class MistakeReviewViewModel(private val repository: MistakeReviewRepository,
     val state = mutableState.asStateFlow()
     private var clock = PracticeClock()
     private var foreground = false
+    private var obscured = false
     private var visible = false
     private data class Save(val draft: MistakeReviewDraft, val generation: Long, val done: CompletableDeferred<Boolean>? = null)
     private val saves = Channel<Save>(Channel.UNLIMITED)
@@ -51,16 +52,17 @@ class MistakeReviewViewModel(private val repository: MistakeReviewRepository,
                 delay(1000)
                 if (mutableState.value.screen == MistakeScreen.RETRY) {
                     mutableState.update { it.copy(elapsedMs = clock.elapsed(nowMs())) }
-                    if (++ticks % 5 == 0 && foreground && visible) edit { it }
+                    if (++ticks % 5 == 0 && !obscured && foreground && visible) edit { it }
                 }
             }
         }
     }
     private fun reconcileClock() {
         val state = mutableState.value
-        clock.setActive(foreground && visible && state.screen == MistakeScreen.RETRY && !state.busy &&
+        clock.setActive(!obscured && foreground && visible && state.screen == MistakeScreen.RETRY && !state.busy &&
             state.draft?.practice?.manuallyPaused == false, nowMs())
     }
+    fun obscured(value: Boolean) { obscured = value; reconcileClock(); if (value) edit { it } }
     fun foreground(value: Boolean) { foreground = value; reconcileClock(); if (!value) edit { it } }
     fun visible(value: Boolean) { visible = value; reconcileClock(); if (!value) edit { it } }
     fun filter(value: String) { require(value in setOf("pending", "correct", "all")); mutableState.update { it.copy(filter = value) } }

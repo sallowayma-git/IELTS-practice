@@ -24,7 +24,8 @@ data class BackupUiState(val phase: BackupPhase = BackupPhase.IDLE, val fileName
 }
 
 class BackupViewModel(private val repository: BackupRepository, private val exporter: BackupExporter,
-    private val savedState: SavedStateHandle, private val operations: LearningDataCoordinator = LearningDataCoordinator()) : ViewModel() {
+    private val savedState: SavedStateHandle, private val operations: LearningDataCoordinator = LearningDataCoordinator(),
+    private val prepareData: suspend () -> Unit = {}) : ViewModel() {
     private val interrupted = savedState.get<Boolean>("backupPending") == true
     private val mutableState = MutableStateFlow(if (interrupted) BackupUiState(phase = BackupPhase.FAILED,
         message = "上次导出已中断，请重新导出。若保存位置留下文件，请删除该不完整文件。", interrupted = true) else BackupUiState())
@@ -55,6 +56,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 initialization.join()
+                prepareData()
                 val backup = exporter.prepare(repository.capture())
                 prepared = backup
                 mutableState.value = BackupUiState(BackupPhase.PICKER_READY, backup.displayName, backup.id, "请选择备份保存位置。")
@@ -91,7 +93,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
                     val counts = backup.manifest.counts
                     result = BackupUiState(BackupPhase.SUCCESS, backup.displayName,
                         message = "备份已保存并验证：${counts.drafts} 份草稿、${counts.attempts} 条历史、${counts.annotations} 条批注、${counts.annotationVersions} 个文章版本。" +
-                            "${counts.setDrafts} 份套题草稿、${counts.setAttempts} 条套题历史、${counts.mistakeSources} 份错题来源、${counts.mistakes} 条错题、${counts.reviewDrafts} 份重练草稿、${counts.reviewAttempts} 次重练结果。")
+                            "${counts.setDrafts} 份套题草稿、${counts.setAttempts} 条套题历史、${counts.mistakeSources} 份错题来源、${counts.mistakes} 条错题、${counts.reviewDrafts} 份重练草稿、${counts.reviewAttempts} 次重练结果、${counts.vocabulary} 条词汇、${counts.dictationDrafts} 份听写草稿、${counts.dictationAttempts} 轮听写、${counts.vocabularyStudy} 条词汇浏览计时。")
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -122,9 +124,10 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
     }
 
     class Factory(private val repository: BackupRepository, private val exporter: BackupExporter,
-        private val operations: LearningDataCoordinator = LearningDataCoordinator()) : ViewModelProvider.Factory {
+        private val operations: LearningDataCoordinator = LearningDataCoordinator(),
+        private val prepareData: suspend () -> Unit = {}) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
-            BackupViewModel(repository, exporter, extras.createSavedStateHandle(), operations) as T
+            BackupViewModel(repository, exporter, extras.createSavedStateHandle(), operations, prepareData) as T
     }
 }
