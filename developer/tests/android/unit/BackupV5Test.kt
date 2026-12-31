@@ -43,7 +43,7 @@ class BackupV5Test {
         val source = fixture(); source.validate()
         val file = File(directory, "roundtrip.zip")
         val manifest = BackupArchive.write(file, source, at, "test", "0.3.0-beta.4", 11)
-        assertEquals(5, manifest.formatVersion); assertEquals(6, manifest.databaseVersion)
+        assertEquals(6, manifest.formatVersion); assertEquals(7, manifest.databaseVersion)
         assertEquals(1, manifest.counts.dictationDrafts); assertEquals(1, manifest.counts.dictationAttempts)
         assertEquals(source, FileBackupImporter(File(directory, "staging"), BackupSource { file.inputStream() }, "test").prepare("file").snapshot)
     }
@@ -52,7 +52,7 @@ class BackupV5Test {
         val manifest = BackupManifest(formatVersion = 4, databaseVersion = 5, exportedAt = at, applicationId = "test",
             versionName = "0.3.0-beta.3", versionCode = 10, counts = empty.counts(), payloadSha256 = BackupArchive.sha256(payload))
         val document = EvoJson.encodeToJsonElement(manifest).jsonObject
-        val counts = JsonObject(document.getValue("counts").jsonObject - setOf("dictationDrafts", "dictationAttempts"))
+        val counts = JsonObject(document.getValue("counts").jsonObject - setOf("dictationDrafts", "dictationAttempts", "vocabularyStudy"))
         val file = File(directory, "legacy.zip"); archive(file, payload, JsonObject(document + ("counts" to counts)))
         val restored = FileBackupImporter(File(directory, "stage"), BackupSource { file.inputStream() }, "test").prepare("old")
         assertEquals(empty, restored.snapshot)
@@ -60,7 +60,7 @@ class BackupV5Test {
         assertNotEquals(empty.version4Fingerprint(), empty.fingerprint())
         for (version in 1..4) assertNull(fixture().localState().forVersion(version))
         val current = fixture()
-        assertEquals(current.fingerprint(), current.localState().forVersion(5))
+        assertEquals(current.version5Fingerprint(), current.localState().forVersion(5))
     }
     @Test fun draftAttemptOverlapAndRedundantScoreTamperingAreRejected() {
         val source = fixture()

@@ -82,6 +82,7 @@ class VocabularyRepositoryTest {
         var db = Room.databaseBuilder(app, EvoDatabase::class.java, name).build()
         try {
             seedBackupFixture(db, before)
+            db.openHelper.writableDatabase.execSQL("DROP TABLE vocabulary_study")
             db.openHelper.writableDatabase.execSQL("DROP TABLE dictation_drafts")
             db.openHelper.writableDatabase.execSQL("DROP TABLE dictation_attempts")
             db.openHelper.writableDatabase.execSQL("DROP TABLE vocabulary_entries")
@@ -89,7 +90,7 @@ class VocabularyRepositoryTest {
             db.openHelper.writableDatabase.version = 4
             db.close()
             migration.runMigrationsAndValidate(name, 5, true, EvoDatabase.MIGRATION_4_5, EvoDatabase.MIGRATION_5_6).close()
-            db = Room.databaseBuilder(app, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_4_5, EvoDatabase.MIGRATION_5_6).build()
+            db = Room.databaseBuilder(app, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_4_5, EvoDatabase.MIGRATION_5_6, EvoDatabase.MIGRATION_6_7).build()
             assertEquals(before, RoomBackupRepository(db).capture())
             val entry = EvoJson.decodeFromString<VocabularyEntry>(elevenTableFixture().vocabulary.single().entryJson).copy(revision = 0)
             RoomVocabularyRepository(db).collect(entry, 0)
