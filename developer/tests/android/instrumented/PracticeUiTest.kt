@@ -92,10 +92,17 @@ class PracticeUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("review-score").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("review-score").assertTextEquals("1 / 13")
         screenshot("phone-review")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("history-list").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("records-history-tab").assertIsSelected()
+        val historyId = kotlinx.coroutines.runBlocking { app.repository.history.first().single().id }
+        compose.onNodeWithTag("history-$historyId").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("review-score").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("review-history").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("history-list").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("records-history-tab").assertIsSelected()
         compose.onNodeWithText("1 / 13 题正确").assertExists()
         screenshot("phone-history")
-        val historyId = kotlinx.coroutines.runBlocking { app.repository.history.first().single().id }
         compose.onNodeWithTag("history-$historyId").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("review-score").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("review-score").assertTextEquals("1 / 13")

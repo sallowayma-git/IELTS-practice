@@ -23,6 +23,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
     val mistakeState = mistakes?.state?.collectAsStateWithLifecycle()?.value
     val dictationState = dictation?.state?.collectAsStateWithLifecycle()?.value
     val vocabularyState = vocabulary?.state?.collectAsStateWithLifecycle()?.value
+    val showPracticeHistory: () -> Unit = { statistics?.tab(true); model.navigate(Screen.HISTORY) }
     val dictationPracticing = state.screen == Screen.VOCABULARY && dictationState?.tab == true && dictationState.screen == DictationScreen.PRACTICE
     LaunchedEffect(state.screen) { mistakes?.visible(state.screen == Screen.MISTAKES) }
     LaunchedEffect(state.screen) { dictation?.visible(state.screen == Screen.VOCABULARY) }
@@ -45,6 +46,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
             if (!backupState.busy && !restoreState.busy) {
                 if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.back { model.navigate(Screen.LIBRARY) }
                 else if (state.screen == Screen.VOCABULARY && dictationState?.tab == true) dictation?.back { model.navigate(Screen.LIBRARY) }
+                else if (state.screen == Screen.REVIEW) showPracticeHistory()
                 else model.back()
             }
         }
@@ -83,7 +85,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                         Screen.HISTORY -> pages.SaveableStateProvider("records") {
                             if (statistics == null) HistoryScreen(state, model) else RecordsScreen(state, model, statistics)
                         }
-                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview) }
+                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview, showPracticeHistory) }
                         Screen.MISTAKES -> if (mistakes != null && mistakeState != null) MistakeScreenContent(mistakeState, mistakes, annotations)
                         Screen.VOCABULARY -> if (vocabulary != null) VocabularyScreen(vocabulary, dictation)
                         Screen.SETTINGS -> SettingsScreen(state, model, backups, restores)
