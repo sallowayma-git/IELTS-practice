@@ -23,6 +23,8 @@ class EvoApplication : Application() {
     val mistakes by lazy { org.ielts.evo.android.data.RoomMistakeReviewRepository(database) }
     val dictionary by lazy { org.ielts.evo.android.data.AssetDictionaryRepository(this) }
     val vocabulary by lazy { org.ielts.evo.android.data.RoomVocabularyRepository(database) }
+    val statistics by lazy { org.ielts.evo.android.data.RoomLearningStatisticsRepository(database) }
+    val vocabularyStudy by lazy { org.ielts.evo.android.data.RoomVocabularyStudyRepository(database) }
     val dictation by lazy { org.ielts.evo.android.data.RoomDictationRepository(database) }
     val preferences by lazy { DisplayPreferences(this) }
     val backups by lazy { RoomBackupRepository(database) }

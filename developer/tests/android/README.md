@@ -1,5 +1,22 @@
 # Android verification
 
+P4-05 targets **0.3.0-beta.5 / 12**, Room **7**, backup format **6**. Dispatch
+`verify_statistics=true` on the exact candidate branch. The gate retains **350
+existing executions in 13 configurations** and **58 dictation executions**, adds
+**39 statistics layout executions** and **34 storage/recovery executions**, and
+requires **24 original-APK upgrades**, **16 legacy imports** and **14 original-app
+format-6 rejections** on API 26/37. The build gate requires at least **101 executed
+JVM tests** with no failures or skips. P4-04's original binaries are pinned to run
+`52799699705`, artifact `18261016933`; they are never rebuilt as historical inputs.
+The independent `android-statistics-kit` binds the exact source, APKs, signing
+identity, raw logs, database snapshots, archives and screenshots, with at least
+90 days of retention. See the [metric contract](STATISTICS.md) and
+[candidate and recovery guide](STATISTICS_RECOVERY.md). Physical integration
+remains P4-07 scope; this delivery stops at review before separate merge and
+acceptance authorization.
+
+The following P4-04 description records its independently accepted baseline.
+
 P4-04 targets **0.3.0-beta.4 / 11**, Room **6**, backup format **5**. Dispatch
 `verify_dictation=true` to retain all **350 existing executions in 13
 configurations** and add **58 dictation executions** on API 26/37. The additional

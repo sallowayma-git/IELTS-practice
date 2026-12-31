@@ -18,11 +18,12 @@ import kotlin.math.roundToInt
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun ReviewScreen(attempt: Attempt, model: EvoViewModel, annotations: AnnotationViewModel, set: SetAttempt? = null) {
+fun ReviewScreen(attempt: Attempt, model: EvoViewModel, annotations: AnnotationViewModel, set: SetAttempt? = null,
+    onHistory: () -> Unit) {
     var showPassage by androidx.compose.runtime.saveable.rememberSaveable(attempt.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { model.navigate(Screen.HISTORY) }, modifier = Modifier.testTag("review-history")) { Text("‹ 历史记录") }
+            TextButton(onClick = onHistory, modifier = Modifier.testTag("review-history")) { Text("‹ 历史记录") }
             TextButton(onClick = { showPassage = !showPassage }, modifier = Modifier.testTag("review-toggle-passage")) { Text(if (showPassage) "答案对照" else "查看原文") }
         }
         set?.let { whole ->

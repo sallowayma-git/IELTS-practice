@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independently inspect an exported v1-v5 archive without printing learning data."""
+"""Independently inspect an exported v1-v6 archive without printing learning data."""
 import argparse
 import hashlib
 import json
@@ -14,7 +14,7 @@ def verify_archive(path):
             raise ValueError("Unexpected archive entries")
         manifest = json.loads(archive.read("manifest.json"))
         payload = archive.read("learning-data.json")
-    if (manifest.get("format") != "evo-learning-backup" or (manifest.get("formatVersion"), manifest.get("databaseVersion")) not in {(1, 2), (2, 3), (3, 4), (4, 5), (5, 6)}):
+    if (manifest.get("format") != "evo-learning-backup" or (manifest.get("formatVersion"), manifest.get("databaseVersion")) not in {(1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7)}):
         raise ValueError("Unsupported backup format")
     if hashlib.sha256(payload).hexdigest() != manifest.get("payloadSha256"):
         raise ValueError("Payload digest mismatch")
@@ -28,6 +28,8 @@ def verify_archive(path):
         expected.add("vocabulary")
     if manifest["formatVersion"] >= 5:
         expected |= {"dictationDrafts", "dictationAttempts"}
+    if manifest["formatVersion"] >= 6:
+        expected.add("vocabularyStudy")
     if set(data) != expected or set(manifest.get("counts", {})) != expected:
         raise ValueError("Unexpected learning-data categories")
     for name, rows in data.items():
@@ -56,6 +58,9 @@ def verify_archive(path):
     if manifest["formatVersion"] >= 5:
         from dictation_contract import validate_dictation
         validate_dictation(data)
+    if manifest["formatVersion"] >= 6:
+        from statistics_contract import validate_study
+        validate_study(data)
     return manifest, data
 
 

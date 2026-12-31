@@ -1,6 +1,6 @@
 # Android reading practice
 
-The P4-04 candidate is **0.3.0-beta.4 (version code 11)** with offline vocabulary dictation. The Vocabulary tab supports manual or random selection, independently resumable rounds, installed English offline voices, per-word feedback and frozen result review. See the [dictation contract](../../developer/tests/android/DICTATION.md) and [installation and recovery guide](../../developer/tests/android/DICTATION_RECOVERY.md). The independently accepted dictionary, vocabulary collections, reading sets and mistake reviews remain available. Physical study-tools acceptance belongs to P4-07.
+The P4-05 candidate is **0.3.0-beta.5 (version code 12)** with learning statistics in **记录 → 学习统计** and history management in **记录 → 练习历史**. Reading, independent reviews, vocabulary viewing and completed dictation show saved activity and time, with weighted accuracy where applicable and separate unfinished totals. See the [statistics contract](../../developer/tests/android/STATISTICS.md) and [candidate and recovery guide](../../developer/tests/android/STATISTICS_RECOVERY.md). The independently accepted dictionary, vocabulary collections, reading sets, mistake reviews and offline dictation remain available. Physical study-tools acceptance belongs to P4-07.
 
 The independently accepted internal stable distribution is **0.2.0 (version code 7)**. It
 retains the Debug channel, package ID and authorized preview certificate.
@@ -13,10 +13,10 @@ Use the [backup and recovery guide](RECOVERY.md) for the exercised export,
 preview, replacement, interruption and recovery procedures for this stable artifact.
 
 Settings supports unencrypted learning-data backup export through the system document picker.
-The versioned ZIP retains drafts, immutable history, annotations, frozen content versions, mistakes, review progress, vocabulary and dictation;
+The versioned ZIP retains drafts, immutable history, annotations, frozen content versions, mistakes, review progress, vocabulary, dictation and vocabulary viewing time;
 it excludes appearance settings and the rebuildable dictionary. Export verifies the saved bytes before reporting success.
 **Select backup and restore** opens the system picker, validates compatibility and shows backup/local counts.
-A second confirmation completely replaces all thirteen learning tables; an empty backup clears them. Legacy formats 1–3 restore empty vocabulary; formats 1–4 restore empty dictation. Both preview and final confirmation explicitly warn about clearing these categories.
+A second confirmation completely replaces all fourteen learning tables; an empty backup clears them. Legacy formats 1–3 restore empty vocabulary; formats 1–4 restore empty dictation; formats 1–5 restore empty vocabulary timing. Both preview and final confirmation explicitly warn about clearing these categories.
 Appearance settings are preserved. Export current data first. Import is limited to a 32 MiB ZIP,
 a 64 KiB manifest and a 32 MiB decompressed payload. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
 
@@ -48,7 +48,7 @@ The minimum device API is 26. Compile and target API are 37. The packaged readin
 
 `app` is the only Android module. `domain` contains serializable content/snapshot models, the independent scorer and a monotonic practice clock. `data` implements `ReadingRepository`, `ReadingSetRepository`, `MistakeReviewRepository`, Room transactions and DataStore display preferences. `ui` uses Compose and a ViewModel/StateFlow. UI code does not access Room directly.
 
-Room schema 5 adds independent vocabulary entries and frozen paragraph contexts. The additive 1-to-2-to-3-to-4-to-5 chain preserves every original column and JSON string. Schema 4 introduced independent mistake sources, entries, review drafts and results with deterministic history backfill; schema 3 introduced separate set practice and schema 2 introduced versioned annotations. Original submission saves history, collects mistakes and removes its draft atomically. Repeated submission returns the original attempt. Review submission is separately idempotent and does not create reading history. Each snapshot retains its content version; packaged-content changes cannot silently change an existing detail. Revision checks and restore generations reject stale writes.
+Room schema 7 adds vocabulary viewing records with stable identities and cumulative timing revisions. The complete 1-to-7 migration chain preserves existing columns and original JSON; 6-to-7 only adds the timing table and its index, without inventing historical time. Schema 6 introduced dictation, schema 5 vocabulary entries and frozen contexts, schema 4 independent mistake sources and reviews, schema 3 separate set practice and schema 2 versioned annotations. Original submission saves history, collects mistakes and removes its draft atomically. Repeated submission returns the original attempt. Review submission is separately idempotent and does not create reading history. Each snapshot retains its content version; packaged-content changes cannot silently change an existing detail. Revision checks and restore generations reject stale writes.
 
 Input is reflected immediately and queued for serialized persistence. The saved indicator advances only after Room commits. Leaving or submitting waits for pending saves; failures retain the current input and expose a retry. The timer uses elapsed realtime and excludes background, manual pause and time away from practice. Its accumulated value is persisted with edits and periodically while active.
 
@@ -64,7 +64,7 @@ Only committed writes display success. Failed writes retain the input or origina
 
 ## History management
 
-Use **删除** on a history card for one record, or **管理** to select multiple records.
+Open **记录 → 练习历史**, then use **删除** on a history card for one record, or **管理** to select multiple records.
 **全选** includes every existing history record, including those outside the viewport;
 it does not automatically include subsequently added records. Confirmation freezes
 the selected IDs and states that the review and answer snapshots cannot be restored.

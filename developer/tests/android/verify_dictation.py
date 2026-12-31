@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from backup_compatibility import DICTATION_EXPORT_BASELINES, DICTATION_RESTORE_BASELINES, DICTATION_TABLE_CATEGORIES, verify_export
+from backup_compatibility import DICTATION_EXPORT_BASELINES, DICTATION_RESTORE_BASELINES, DICTATION_TABLE_CATEGORIES, STATISTICS_TABLE_CATEGORIES, verify_export
 from build_info import apk_integrity
 from dictation_contract import validate_dictation
 from run_device_checks import instrumentation_passed
@@ -15,9 +15,10 @@ from verify_vocabulary import commands, devices, dictionary_evidence, read, reje
 
 
 def categories(snapshot):
-    require(snapshot["room_version"] == 6 and set(snapshot["tables"]) == set(DICTATION_TABLE_CATEGORIES), "Incomplete thirteen-table database")
+    tables = {6: DICTATION_TABLE_CATEGORIES, 7: STATISTICS_TABLE_CATEGORIES}.get(snapshot["room_version"])
+    require(tables is not None and set(snapshot["tables"]) == set(tables), "Incomplete dictation database")
     result = {}
-    for table, category in DICTATION_TABLE_CATEGORIES.items():
+    for table, category in tables.items():
         source = snapshot["tables"][table]
         result[category] = [dict(zip(source["columns"], row)) for row in source["rows"]]
     validate_dictation(result)
@@ -75,7 +76,7 @@ def dictation_devices(root, metadata):
         require(len(report["interruptions"]) == len(checkpoints) and all(row.get("checkpoint_observed") and row.get("process_stopped") and row.get("intentionally_interrupted") and row.get("junit_pass") is False for row in report["interruptions"]), "Interrupted execution incorrectly counted as a pass")
         target = database_snapshot(directory / "roundtrip"); categories(target)
         archive = verify_export(directory / "roundtrip.zip", target, metadata)
-        require(len(archive["manifest"]["counts"]) == 13 and all(n > 0 for n in archive["manifest"]["counts"].values()), "Roundtrip lacks populated categories")
+        require(len(archive["manifest"]["counts"]) == len(target["tables"]) and all(n > 0 for k, n in archive["manifest"]["counts"].items() if k != "vocabularyStudy"), "Roundtrip lacks populated categories")
         for stage in PROCESS_STAGES:
             checkpoint = database_snapshot(directory / f"dictation-{stage}-checkpoint")
             restarted = database_snapshot(directory / f"dictation-{stage}-restart")

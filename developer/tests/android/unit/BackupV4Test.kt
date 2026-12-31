@@ -27,7 +27,7 @@ class BackupV4Test {
     @Test fun currentFormatPreservesVocabularyRawJsonWithoutDictionaryAccess() = exercise { dir ->
         val source = fixture(); val file = File(dir, "v4.zip")
         val manifest = BackupArchive.write(file, source, "2026-12-29T01:00:00Z", "test", "0.3.0-beta.3", 10)
-        assertEquals(5, manifest.formatVersion); assertEquals(6, manifest.databaseVersion)
+        assertEquals(6, manifest.formatVersion); assertEquals(7, manifest.databaseVersion)
         assertEquals(1, manifest.counts.vocabulary)
         val importer = FileBackupImporter(File(dir, "staging"), BackupSource { file.inputStream() }, "test")
         assertEquals(source, importer.prepare("file").snapshot)
@@ -38,7 +38,7 @@ class BackupV4Test {
         val manifest = BackupManifest(formatVersion = 3, databaseVersion = 4, exportedAt = "2026-12-28T00:00:00Z",
             applicationId = "test", versionName = "0.3.0-beta.2", versionCode = 9, counts = empty.counts(), payloadSha256 = BackupArchive.sha256(payload))
         val document = EvoJson.encodeToJsonElement(manifest).jsonObject
-        val envelope = JsonObject(document + ("counts" to JsonObject(document.getValue("counts").jsonObject - setOf("vocabulary", "dictationDrafts", "dictationAttempts"))))
+        val envelope = JsonObject(document + ("counts" to JsonObject(document.getValue("counts").jsonObject - setOf("vocabulary", "dictationDrafts", "dictationAttempts", "vocabularyStudy"))))
         val file = File(dir, "v3.zip")
         ZipOutputStream(file.outputStream()).use { zip ->
             for ((name, bytes) in listOf("manifest.json" to envelope.toString().toByteArray(), "learning-data.json" to payload)) {

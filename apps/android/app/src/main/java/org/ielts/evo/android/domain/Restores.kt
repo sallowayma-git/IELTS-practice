@@ -11,7 +11,8 @@ fun BackupSnapshot.canonical() = copy(drafts = drafts.sortedBy { it.assetId }, a
     setDrafts = setDrafts.sortedBy { it.setId }, setAttempts = setAttempts.sortedBy { it.id },
     mistakeSources = mistakeSources.sortedBy { it.id }, mistakes = mistakes.sortedBy { it.id },
     reviewDrafts = reviewDrafts.sortedBy { it.mistakeId }, reviewAttempts = reviewAttempts.sortedBy { it.id }, vocabulary = vocabulary.sortedBy { it.id },
-    dictationDrafts = dictationDrafts.sortedBy { it.id }, dictationAttempts = dictationAttempts.sortedBy { it.id })
+    dictationDrafts = dictationDrafts.sortedBy { it.id }, dictationAttempts = dictationAttempts.sortedBy { it.id },
+    vocabularyStudy = vocabularyStudy.sortedBy { it.id })
 
 @OptIn(ExperimentalSerializationApi::class)
 fun BackupSnapshot.fingerprint(): String {
@@ -51,7 +52,7 @@ fun BackupSnapshot.version3Fingerprint(): String? {
         value.mistakeSources, value.mistakes, value.reviewDrafts, value.reviewAttempts)).toByteArray(Charsets.UTF_8))
 }
 
-private fun BackupSnapshot.emptyDictation() = dictationDrafts.isEmpty() && dictationAttempts.isEmpty()
+private fun BackupSnapshot.emptyDictation() = vocabularyStudy.isEmpty() && dictationDrafts.isEmpty() && dictationAttempts.isEmpty()
 
 fun BackupSnapshot.version4Snapshot(): BackupV4Snapshot {
     val value = canonical()
@@ -61,13 +62,23 @@ fun BackupSnapshot.version4Snapshot(): BackupV4Snapshot {
 fun BackupSnapshot.version4Fingerprint(): String? = if (!emptyDictation()) null else
     BackupArchive.sha256(EvoJson.encodeToString(BackupV4Snapshot.serializer(), version4Snapshot()).toByteArray(Charsets.UTF_8))
 
+fun BackupSnapshot.version5Snapshot(): BackupV5Snapshot {
+    val value = canonical()
+    return BackupV5Snapshot(value.drafts, value.attempts, value.annotationVersions, value.annotations,
+        value.setDrafts, value.setAttempts, value.mistakeSources, value.mistakes, value.reviewDrafts, value.reviewAttempts,
+        value.vocabulary, value.dictationDrafts, value.dictationAttempts)
+}
+fun BackupSnapshot.version5Fingerprint(): String? = if (vocabularyStudy.isNotEmpty()) null else
+    BackupArchive.sha256(EvoJson.encodeToString(BackupV5Snapshot.serializer(), version5Snapshot()).toByteArray(Charsets.UTF_8))
+
 data class LocalRestoreState(val counts: BackupCounts, val fingerprint: String, val legacyFingerprint: String? = null,
-    val version2Fingerprint: String? = null, val version3Fingerprint: String? = null, val version4Fingerprint: String? = null) {
+    val version2Fingerprint: String? = null, val version3Fingerprint: String? = null, val version4Fingerprint: String? = null,
+    val version5Fingerprint: String? = null) {
     fun forVersion(version: Int): String? = when (version) {
-        1 -> legacyFingerprint; 2 -> version2Fingerprint; 3 -> version3Fingerprint; 4 -> version4Fingerprint; 5 -> fingerprint; else -> null
+        1 -> legacyFingerprint; 2 -> version2Fingerprint; 3 -> version3Fingerprint; 4 -> version4Fingerprint; 5 -> version5Fingerprint; 6 -> fingerprint; else -> null
     }
 }
-fun BackupSnapshot.localState() = LocalRestoreState(counts(), fingerprint(), legacyFingerprint(), version2Fingerprint(), version3Fingerprint(), version4Fingerprint())
+fun BackupSnapshot.localState() = LocalRestoreState(counts(), fingerprint(), legacyFingerprint(), version2Fingerprint(), version3Fingerprint(), version4Fingerprint(), version5Fingerprint())
 
 class StaleRestorePreview(val current: LocalRestoreState) : IllegalStateException("Local learning data changed")
 class BackupImportException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)

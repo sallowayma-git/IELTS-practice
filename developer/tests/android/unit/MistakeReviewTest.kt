@@ -92,7 +92,7 @@ class MistakeReviewTest {
         try {
             val file = File(directory, "backup.zip")
             val manifest = BackupArchive.write(file, deleted, time, "app", "0.3.0-beta.2", 9)
-            assertEquals(5, manifest.formatVersion); assertEquals(6, manifest.databaseVersion)
+            assertEquals(6, manifest.formatVersion); assertEquals(7, manifest.databaseVersion)
             val importer = FileBackupImporter(File(directory, "staging"), BackupSource { file.inputStream() }, "app")
             assertEquals(deleted.canonical(), importer.prepare("source").snapshot)
         } finally { directory.walkBottomUp().forEach { it.delete() } }

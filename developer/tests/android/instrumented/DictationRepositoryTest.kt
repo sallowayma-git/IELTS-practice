@@ -118,6 +118,7 @@ class DictationRepositoryTest {
         var database = Room.databaseBuilder(app, EvoDatabase::class.java, name).build()
         try {
             val expected = elevenTableFixture(); seedBackupFixture(database, expected)
+            database.openHelper.writableDatabase.execSQL("DROP TABLE vocabulary_study")
             database.openHelper.writableDatabase.execSQL("DROP TABLE dictation_drafts")
             database.openHelper.writableDatabase.execSQL("DROP TABLE dictation_attempts")
             val schema = InstrumentationRegistry.getInstrumentation().context.assets
@@ -126,7 +127,7 @@ class DictationRepositoryTest {
             database.openHelper.writableDatabase.execSQL("UPDATE room_master_table SET identity_hash = ?", arrayOf(hash))
             database.openHelper.writableDatabase.version = 5; database.close()
             migration.runMigrationsAndValidate(name, 6, true, EvoDatabase.MIGRATION_5_6).close()
-            database = Room.databaseBuilder(app, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_5_6).build()
+            database = Room.databaseBuilder(app, EvoDatabase::class.java, name).addMigrations(EvoDatabase.MIGRATION_5_6, EvoDatabase.MIGRATION_6_7).build()
             assertEquals(expected, RoomBackupRepository(database).capture())
             assertTrue(database.dictationDao().drafts().isEmpty()); assertTrue(database.dictationDao().attempts().isEmpty())
         } finally { database.close(); app.deleteDatabase(name) }

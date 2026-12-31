@@ -88,7 +88,7 @@ interface ReadingDao {
 @Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class,
     SetDraftEntity::class, SetAttemptEntity::class, MistakeSourceEntity::class, MistakeEntity::class,
     ReviewDraftEntity::class, ReviewAttemptEntity::class, VocabularyEntity::class,
-    DictationDraftEntity::class, DictationAttemptEntity::class], version = 6, exportSchema = true)
+    DictationDraftEntity::class, DictationAttemptEntity::class, VocabularyStudyEntity::class], version = 7, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
     val operations = LearningDataCoordinator()
     abstract fun readingDao(): ReadingDao
@@ -97,6 +97,8 @@ abstract class EvoDatabase : RoomDatabase() {
     abstract fun mistakeReviewDao(): MistakeReviewDao
     abstract fun vocabularyDao(): VocabularyDao
     abstract fun dictationDao(): DictationDao
+    abstract fun vocabularyStudyDao(): VocabularyStudyDao
+    abstract fun learningStatisticsDao(): LearningStatisticsDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -135,8 +137,15 @@ abstract class EvoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `vocabulary_study` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `entryId` TEXT, `lookupKey` TEXT, `startedAt` TEXT NOT NULL, `updatedAt` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `revision` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`entryId`) REFERENCES `vocabulary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocabulary_study_entryId` ON `vocabulary_study` (`entryId`)")
+            }
+        }
+
         fun open(context: Context): EvoDatabase = Room.databaseBuilder(context, EvoDatabase::class.java, "evo-reading.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
     }
 }

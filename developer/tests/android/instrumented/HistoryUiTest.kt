@@ -40,7 +40,7 @@ class HistoryUiTest {
         compose.onNodeWithTag("history-list").performScrollToNode(hasTestTag(tag))
         click(tag)
     }
-    private fun history() { click("nav-HISTORY"); waitFor("history-list") }
+    private fun history() { click("nav-HISTORY"); click("records-history-tab"); waitFor("history-list") }
     private fun count(expected: Int) = compose.waitUntil(10_000) { runBlocking { app.repository.history.first().size == expected } }
     private fun seed(count: Int = 3): List<Attempt> = runBlocking {
         (1..count).map { app.repository.openDraft("p1-high-24").let { app.repository.submit(it.draft) } }

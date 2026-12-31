@@ -268,6 +268,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("confirm-submit").performClick()
         compose.waitUntil(10_000) { exists("review-score") }
         compose.onNodeWithTag("review-history").performClick()
+        compose.onNodeWithTag("records-history-tab").performClick()
         compose.onNodeWithTag("history-list").assertIsDisplayed()
     }
 

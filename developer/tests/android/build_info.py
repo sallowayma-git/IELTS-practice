@@ -65,7 +65,7 @@ def apk_integrity(apk, assets=None):
             "reading_sets_sha256": hashlib.sha256(actual["assets/reading/sets.json"]).hexdigest(),
             "dictionary_sha256": hashlib.sha256(actual["assets/dictionary/ecdict.pack"]).hexdigest(),
             "dictionary_inventory_sha256": hashlib.sha256(actual["assets/dictionary/inventory.json"]).hexdigest(),
-            "room_version": 6, "backup_format_version": 5, "application_assets": sorted(actual)}
+            "room_version": 7, "backup_format_version": 6, "application_assets": sorted(actual)}
 
 
 def main():

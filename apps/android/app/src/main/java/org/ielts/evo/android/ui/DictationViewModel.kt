@@ -29,6 +29,7 @@ class DictationViewModel(private val repository: DictationRepository, private va
     val state = mutable.asStateFlow()
     private var clock = PracticeClock()
     private var foreground = false
+    private var obscured = false
     private var visible = false
     private var epoch = 0L
     private data class Save(val draft: DictationDraft, val generation: Long, val epoch: Long,
@@ -69,9 +70,10 @@ class DictationViewModel(private val repository: DictationRepository, private va
     private fun listFailure() { mutable.update { it.copy(error = "听写记录暂时无法读取，请重新打开应用后重试。") } }
     private fun matches(save: Save) = state.value.draft?.id == save.draft.id && save.generation == operations.generation.value && save.epoch == epoch
     private fun writable() = !state.value.busy && operations.operation.value == null
-    private fun active() = foreground && visible && state.value.tab && state.value.draft?.let { !it.paused && !it.feedback } == true && writable()
+    private fun active() = !obscured && foreground && visible && state.value.tab && state.value.draft?.let { !it.paused && !it.feedback } == true && writable()
     private fun reconcileClock() { clock.setActive(active(), nowMs()) }
     private fun stopPlayback() { mutable.update { it.copy(pending = null) }; pronunciation.stop() }
+    fun obscured(value: Boolean) { obscured = value; if (value) stopPlayback(); reconcileClock() }
     fun foreground(value: Boolean) {
         foreground = value; pronunciation.foreground(value); if (!value) stopPlayback()
         reconcileClock(); if (!value) edit { it.revise() }

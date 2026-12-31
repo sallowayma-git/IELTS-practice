@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -31,6 +32,7 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
     val state by model.state.collectAsStateWithLifecycle()
     val dictationState = dictation?.state?.collectAsStateWithLifecycle()?.value
     val dictationTab = dictationState?.tab == true
+    val timingError = state.timingError
     var licenses by remember { mutableStateOf(false) }
     if (dictationTab && dictationState?.screen == DictationScreen.PRACTICE) {
         Box(Modifier.fillMaxSize().padding(horizontal = 20.dp)) { DictationScreenContent(requireNotNull(dictation)) }
@@ -44,6 +46,7 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
             FilterChip(state.savedTab && !dictationTab, { if (dictation != null) dictation.tab(false) { model.tab(true) } else model.tab(true) }, label = { Text("词汇本（${state.entries.size}）") }, modifier = Modifier.testTag("vocabulary-saved-tab"))
             if (dictation != null) FilterChip(dictationTab, { if (!dictationTab) dictation.tab(true) }, label = { Text("听写") }, modifier = Modifier.testTag("vocabulary-dictation-tab"))
         }
+        if (timingError != null) { Text(timingError, color = MaterialTheme.colorScheme.error); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
         if (dictationTab) DictationScreenContent(requireNotNull(dictation))
         else if (state.savedTab) {
             OutlinedTextField(state.filter, model::filter, label = { Text("搜索词面、释义或笔记") }, singleLine = true,
@@ -95,6 +98,13 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
     val enabled = !state.busy && !state.operation
     if (state.lookupOpen || state.editor != null || state.detail != null) Dialog(onDismissRequest = model::close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener(model::focused)
+            view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+            model.focused(view.hasWindowFocus())
+            onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener); model.focused(false) }
+        }
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val short = maxHeight < 300.dp
             Surface(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(), shape = RoundedCornerShape(16.dp)) {
@@ -155,6 +165,7 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
                                     enabled = enabled && state.query.isNotBlank(), modifier = Modifier.testTag("vocabulary-custom")) { Text("填写自定义释义") }
                             }
                         }
+                        state.timingError?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("vocabulary-error")) }
                         state.duplicate?.let { TextButton(onClick = { model.showDuplicate(true) }, modifier = Modifier.testTag("vocabulary-open-duplicate")) { Text("查看已有记录") } }
                         state.notice?.let { Text(it, modifier = Modifier.testTag("vocabulary-notice")) }
@@ -168,7 +179,7 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
         confirmButton = { TextButton(onClick = model::discard, modifier = Modifier.testTag("vocabulary-discard")) { Text("放弃修改") } },
         dismissButton = { TextButton(onClick = model::keepEditing) { Text("继续编辑") } })
     state.deleting?.let { entry -> AlertDialog(onDismissRequest = model::cancelDelete, title = { Text("删除这条词汇？") },
-        text = { Column { Text("${entry.word}\n${entry.meaning}\n此条词汇及其语境将被删除。"); state.error?.let { Text(it) } } },
+        text = { Column { Text("${entry.word}\n${entry.meaning}\n此条词汇、语境及其关联的详情浏览计时将被删除。独立查词计时会保留。"); state.error?.let { Text(it) } } },
         confirmButton = { TextButton(onClick = model::delete, enabled = enabled, modifier = Modifier.testTag("vocabulary-confirm-delete")) { Text("确认删除") } },
         dismissButton = { TextButton(onClick = model::cancelDelete, enabled = enabled, modifier = Modifier.testTag("vocabulary-cancel-delete")) { Text("保留词汇") } }) }
     if (state.showDuplicate) state.duplicate?.let { entry -> AlertDialog(onDismissRequest = { model.showDuplicate(false) },

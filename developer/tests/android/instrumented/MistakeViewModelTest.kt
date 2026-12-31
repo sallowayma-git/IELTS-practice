@@ -59,7 +59,9 @@ class MistakeViewModelTest {
         assertEquals("questions", repo.draft!!.practice.pane)
         model.pause(); elapse(8000); model.foreground(false); runCurrent()
         assertEquals(2000L, repo.draft!!.practice.durationMs)
-        model.foreground(true); model.pause(); elapse(3000); model.back {}; runCurrent()
+        model.obscured(true); model.foreground(true); model.pause(); elapse(9000); model.retrySave(); runCurrent()
+        assertEquals(2000L, repo.draft!!.practice.durationMs)
+        model.obscured(false); elapse(3000); model.back {}; runCurrent()
         assertEquals(5000L, repo.draft!!.practice.durationMs)
         assertEquals(15, repo.draft!!.practice.passageOffset); assertEquals(9, repo.draft!!.practice.questionOffset)
         elapse(10000); model.beginRetry(); runCurrent(); elapse(1000); model.foreground(false); runCurrent()
@@ -76,10 +78,12 @@ class MistakeViewModelTest {
         assertTrue(left); assertEquals(listOf("unsaved"), repo.draft!!.practice.answers[question])
     }
 
-    @Test fun failedSubmissionRetainsDraftAndRepeatedReviewsHaveSeparateResults() = exercise { model, repo, _, _ ->
-        repo.failSubmit = true; model.requestSubmit(); model.submit(); runCurrent()
+    @Test fun failedSubmissionRetainsDraftAndRepeatedReviewsHaveSeparateResults() = exercise { model, repo, _, elapse ->
+        model.obscured(true); repo.failSubmit = true; model.requestSubmit(); model.submit(); runCurrent()
         assertEquals(MistakeScreen.RETRY, model.state.value.screen); assertNotNull(repo.draft)
         assertTrue(repo.results.isEmpty())
+        elapse(9000); model.retrySave(); runCurrent(); assertEquals(0L, repo.draft!!.practice.durationMs)
+        model.obscured(false)
         repo.failSubmit = false; model.dismissError(); model.submit(); runCurrent()
         assertEquals(MistakeScreen.RESULT, model.state.value.screen)
         model.beginRetry(); runCurrent(); model.submit(); runCurrent()

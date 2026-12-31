@@ -108,7 +108,7 @@ class RestoreViewModelTest {
             val before = BackupSnapshot(emptyList(), emptyList(), emptyList(), emptyList()).localState()
             val after = backupFixture().localState()
             repo.current = if (committed) after else before
-            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 5)
+            journal.record = RestoreOperationRecord("interrupted", before.fingerprint, after.fingerprint, fingerprintVersion = 6)
             val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle(mapOf("restorePending" to true)))
             store.put("restart-$committed", restarted); runCurrent()
             assertTrue(restarted.state.value.message!!.contains(if (committed) "完整一致" else "未提交"))
@@ -168,6 +168,15 @@ class RestoreViewModelTest {
                 original.version4Fingerprint(), fingerprintVersion = 4)
             val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
             store.put("v4-$changed", restarted); runCurrent()
+            assertEquals(!changed, restarted.state.value.message!!.contains("完整一致"))
+        }
+        for (changed in listOf(false, true)) {
+            val original = thirteenTableFixture()
+            repo.current = (if (changed) fourteenTableFixture() else original).localState()
+            journal.record = RestoreOperationRecord("v5-$changed", requireNotNull(before.version5Fingerprint),
+                original.version5Fingerprint(), fingerprintVersion = 5)
+            val restarted = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
+            store.put("v5-$changed", restarted); runCurrent()
             assertEquals(!changed, restarted.state.value.message!!.contains("完整一致"))
         }
         assertEquals(0, repo.replacements)

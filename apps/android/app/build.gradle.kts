@@ -13,8 +13,8 @@ android {
         applicationId = "org.ielts.evo.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.3.0-beta.4"
+        versionCode = 12
+        versionName = "0.3.0-beta.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

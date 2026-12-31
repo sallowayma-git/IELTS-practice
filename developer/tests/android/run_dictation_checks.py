@@ -74,7 +74,7 @@ def instrument(adb, label, method, expected=1, **arguments):
 
 
 def interrupt(adb, output, kind, stage, arguments):
-    cls = "DictationProcessTest" if kind == "dictation" else "RestoreProcessTest"
+    cls = {"dictation": "DictationProcessTest", "restore": "RestoreProcessTest", "statistics": "StatisticsProcessTest"}[kind]
     command = [adb.executable, "-s", adb.serial, "shell", "am", "instrument", "-w", "-r", "-e", "class",
                "org.ielts.evo.android." + cls + "#interruptAtStage"]
     for key, value in arguments.items():

@@ -41,7 +41,8 @@ def original_archive(path, spec):
             require(hashlib.sha256(archive.read(name)).hexdigest() == digest, "Original APK bytes changed")
 
 
-def devices(root, metadata):
+def devices(root, metadata, additional_tests=None):
+    additional_tests = additional_tests or {}
     found = {}
     for path in Path(root).rglob("device-report.json"):
         key = path.relative_to(root).as_posix().removesuffix("/device-report.json").replace("/device-reports/", "/")
@@ -52,7 +53,8 @@ def devices(root, metadata):
         require(report.get("passed") and report.get("device_kind") == "emulator" and report.get("build") == metadata,
                 "Device report belongs to a failed or different build")
         require(checks and all(c.get("passed") for c in checks), "Failed device check")
-        require(sum(c["expected_tests"] for c in tests) == DEVICE_COUNTS[key], "Missing device executions")
+        require(sum(c["expected_tests"] for c in tests if c["name"] not in additional_tests) == DEVICE_COUNTS[key], "Missing device executions")
+        require({c["name"]: c["expected_tests"] for c in tests if c["name"] in additional_tests} == additional_tests, "Missing additional device checks")
         require(any(c.get("name") == "set-layout" for c in tests), "Missing set adaptation check")
         for check in tests:
             expected = check["expected_tests"]
@@ -167,6 +169,8 @@ def rejections(root, metadata, format_version=4, restore_baselines=VOCABULARY_RE
         required_categories = ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts", "vocabulary")
         if format_version >= 5:
             required_categories += ("dictationDrafts", "dictationAttempts")
+        if format_version >= 6:
+            required_categories += ("vocabularyStudy",)
         require(exported["manifest"]["formatVersion"] == format_version and all(exported["manifest"]["counts"][k] > 0 for k in required_categories), "New-format test lacks populated learning categories")
         original_archive(directory.parent.parent / "baseline/original-artifact.zip", spec)
         before = database_snapshot(directory / "before")
@@ -217,7 +221,7 @@ def vocabulary_snapshots(directory, metadata):
         return value
     target = capture("vocabulary-roundtrip")
     exported = verify_export(directory / "vocabulary-roundtrip.zip", target, metadata)
-    require(all(n > 0 for k, n in exported["manifest"]["counts"].items() if k not in ("dictationDrafts", "dictationAttempts")), "Eleven-category roundtrip must populate every vocabulary-era category")
+    require(all(n > 0 for k, n in exported["manifest"]["counts"].items() if k not in ("dictationDrafts", "dictationAttempts", "vocabularyStudy")), "Eleven-category roundtrip must populate every vocabulary-era category")
     before = capture("vocabulary-before-restart")
     after = capture("vocabulary-after-restart")
     for table in before["tables"]:

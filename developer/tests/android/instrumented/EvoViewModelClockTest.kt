@@ -33,7 +33,7 @@ class EvoViewModelClockTest {
         manuallyPaused: Boolean = false,
         returnBeforeSave: Boolean = true,
     ) = runTest {
-        withModel { model, repo ->
+        for (covered in listOf(false, true)) withModel { model, repo ->
             advanceTimeBy(2_000); runCurrent()
             if (manuallyPaused) { model.togglePause(); runCurrent() }
             val gate = CompletableDeferred<Unit>()
@@ -50,6 +50,7 @@ class EvoViewModelClockTest {
             if (returnBeforeSave) model.foreground(true)
             advanceTimeBy(1_000); runCurrent()
             assertTrue(model.state.value.busy)
+            if (covered) model.obscured(true)
             gate.complete(Unit)
             runCurrent()
             assertFalse(model.state.value.busy)
@@ -64,6 +65,14 @@ class EvoViewModelClockTest {
                 }
             }
 
+            if (covered) {
+                advanceTimeBy(2_000); runCurrent()
+                assertEquals(2_000L, model.state.value.elapsedMs)
+                model.togglePause(); model.togglePause(); runCurrent()
+                advanceTimeBy(2_000); runCurrent()
+                assertEquals(2_000L, model.state.value.elapsedMs)
+                model.obscured(false)
+            }
             advanceTimeBy(2_000); runCurrent()
             if (manuallyPaused || !returnBeforeSave) {
                 assertEquals(2_000L, model.state.value.elapsedMs)

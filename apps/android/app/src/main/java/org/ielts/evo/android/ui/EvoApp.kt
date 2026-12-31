@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -14,12 +15,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: BackupViewModel, restores: RestoreViewModel,
-    mistakes: MistakeReviewViewModel? = null, vocabulary: VocabularyViewModel? = null, dictation: DictationViewModel? = null) {
+    mistakes: MistakeReviewViewModel? = null, vocabulary: VocabularyViewModel? = null, dictation: DictationViewModel? = null, statistics: StatisticsViewModel? = null) {
+    val pages = rememberSaveableStateHolder()
     val state by model.state.collectAsStateWithLifecycle()
     val backupState by backups.state.collectAsStateWithLifecycle()
     val restoreState by restores.state.collectAsStateWithLifecycle()
     val mistakeState = mistakes?.state?.collectAsStateWithLifecycle()?.value
     val dictationState = dictation?.state?.collectAsStateWithLifecycle()?.value
+    val vocabularyState = vocabulary?.state?.collectAsStateWithLifecycle()?.value
+    val showPracticeHistory: () -> Unit = { statistics?.tab(true); model.navigate(Screen.HISTORY) }
     val dictationPracticing = state.screen == Screen.VOCABULARY && dictationState?.tab == true && dictationState.screen == DictationScreen.PRACTICE
     LaunchedEffect(state.screen) { mistakes?.visible(state.screen == Screen.MISTAKES) }
     LaunchedEffect(state.screen) { dictation?.visible(state.screen == Screen.VOCABULARY) }
@@ -42,6 +46,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
             if (!backupState.busy && !restoreState.busy) {
                 if (state.screen == Screen.MISTAKES && mistakes != null) mistakes.back { model.navigate(Screen.LIBRARY) }
                 else if (state.screen == Screen.VOCABULARY && dictationState?.tab == true) dictation?.back { model.navigate(Screen.LIBRARY) }
+                else if (state.screen == Screen.REVIEW) showPracticeHistory()
                 else model.back()
             }
         }
@@ -77,14 +82,25 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                     else -> when (state.screen) {
                         Screen.LIBRARY -> LibraryScreen(state, model)
                         Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model, annotations) }
-                        Screen.HISTORY -> HistoryScreen(state, model)
-                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview) }
+                        Screen.HISTORY -> pages.SaveableStateProvider("records") {
+                            if (statistics == null) HistoryScreen(state, model) else RecordsScreen(state, model, statistics)
+                        }
+                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations, state.setReview, showPracticeHistory) }
                         Screen.MISTAKES -> if (mistakes != null && mistakeState != null) MistakeScreenContent(mistakeState, mistakes, annotations)
                         Screen.VOCABULARY -> if (vocabulary != null) VocabularyScreen(vocabulary, dictation)
                         Screen.SETTINGS -> SettingsScreen(state, model, backups, restores)
                     }
                 }
                 if (state.busy && state.screen != Screen.PRACTICE) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (vocabularyState?.timingError != null && state.screen != Screen.VOCABULARY &&
+                    !vocabularyState.lookupOpen && vocabularyState.detail == null && vocabularyState.editor == null) {
+                    Card(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(vocabularyState.timingError, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = { vocabulary?.retryTiming() }) { Text("重试保存浏览时长") }
+                        }
+                    }
+                }
             }
         }
         AnnotationDialogs(annotations)
