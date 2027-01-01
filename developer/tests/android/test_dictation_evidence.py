@@ -14,7 +14,8 @@ from verify_dictation import categories, dictation_devices, engine_setup
 class DictationEvidenceTests(unittest.TestCase):
     def test_accepted_vocabulary_original_is_hash_pinned_without_losing_baselines(self):
         registry = baselines()["baselines"]
-        self.assertEqual(12, len(registry)); self.assertEqual(7, len(DICTATION_EXPORT_BASELINES)); self.assertEqual(6, len(DICTATION_RESTORE_BASELINES))
+        historical = {name: spec for name, spec in registry.items() if spec["version_code"] < 11}
+        self.assertEqual(11, len(historical)); self.assertEqual(7, len(DICTATION_EXPORT_BASELINES)); self.assertEqual(6, len(DICTATION_RESTORE_BASELINES))
         original = registry["p4-beta3"]
         self.assertEqual((52551695281, 18158041177, 10, 5), tuple(original[k] for k in ("run_id", "artifact_id", "version_code", "room_version")))
         self.assertEqual("f0645484a29b1ac50d9516af7b427d246bf5cc3229501742be54d1b26dc5774f", original["apk_sha256"])

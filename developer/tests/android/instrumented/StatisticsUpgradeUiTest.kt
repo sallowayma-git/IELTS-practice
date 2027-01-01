@@ -14,6 +14,19 @@ import org.junit.Test
 
 class StatisticsUpgradeUiTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @Test fun reopenOriginalFourteenCategoryStatistics() {
+        val app = ApplicationProvider.getApplicationContext<EvoApplication>()
+        val original = originalStatisticsSnapshot()
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("library-list").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("nav-HISTORY").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("statistics-total").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("statistics-list").performScrollToNode(hasTestTag("statistics-vocabulary"))
+        compose.onNodeWithTag("statistics-vocabulary").assertExists()
+        val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        File(directory, "upgrade-fourteen-category-statistics.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }; image.recycle()
+        assertEquals(original, runBlocking { app.backups.capture() })
+    }
     @Test fun reopenOriginalDictationStatistics() {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         val original = EvoJson.decodeFromString<BackupSnapshot>(File(app.filesDir, "dictation-process-expected.json").readText())

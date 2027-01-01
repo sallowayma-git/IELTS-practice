@@ -139,8 +139,20 @@ class VocabularyUiTest {
         runBlocking { app.preferences.setTheme("dark") }
         compose.onNodeWithTag("nav-VOCABULARY").performClick(); custom("zzzz-evo-layout")
         for (rotation in listOf(android.view.Surface.ROTATION_0, android.view.Surface.ROTATION_90)) {
+            val previousActivity = compose.activity
+            val previousRotation = device.displayRotation
             if (rotation == android.view.Surface.ROTATION_0) device.setOrientationNatural() else device.setOrientationLeft()
             compose.waitUntil(15_000) { device.displayRotation == rotation }
+            val orientation = if (device.displayWidth > device.displayHeight)
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+            // The display can rotate before API 26 recreates its Activity. Wait
+            // for the replacement hierarchy before locating or clicking a field.
+            compose.waitUntil(15_000) {
+                val activity = compose.activity
+                (previousRotation == rotation || activity !== previousActivity) &&
+                    activity.resources.configuration.orientation == orientation &&
+                    activity.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED && exists("vocabulary-meaning")
+            }
             val field = compose.onNodeWithTag("vocabulary-meaning").performScrollTo()
             field.performClick()
             compose.waitUntil(10_000) {

@@ -3,14 +3,46 @@ package org.ielts.evo.android
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.zip.ZipFile
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.ielts.evo.android.domain.*
 import org.junit.Assert.*
 import org.junit.Test
 
+/** Read the original beta.5 APK's own seed archive, never a rebuilt fixture. */
+internal fun originalStatisticsSnapshot(): BackupSnapshot {
+    val app = ApplicationProvider.getApplicationContext<EvoApplication>()
+    val file = File(app.filesDir, "statistics-roundtrip.zip")
+    val manifest = BackupArchive.verify(file)
+    assertEquals("0.3.0-beta.5", manifest.versionName)
+    assertEquals(12, manifest.versionCode)
+    return ZipFile(file).use { zip ->
+        zip.getInputStream(zip.getEntry("learning-data.json")).bufferedReader().use {
+            EvoJson.decodeFromString<BackupSnapshot>(it.readText())
+        }
+    }.also { it.validate(); assertEquals(manifest.counts, it.counts()) }
+}
+
 /** Only reads records seeded by the original distributed APK. No reset or seed. */
 class UpgradeVerificationTest {
+    @Test fun statisticsRecordsRemainReadable() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<EvoApplication>()
+        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta5")
+        val original = originalStatisticsSnapshot()
+        assertEquals(7, app.database.openHelper.readableDatabase.version)
+        assertEquals(original, app.backups.capture())
+        val facts = app.statistics.facts.first()
+        val stats = LearningStatisticsCalculator.calculate(facts, StatisticsRange.ALL,
+            Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("UTC"))
+        assertEquals(original.vocabularyStudy.size, stats.vocabularyViews)
+        assertEquals(original.vocabularyStudy.sumOf { it.durationMs }, stats.vocabularyDurationMs)
+        assertEquals(original.reviewAttempts.size, stats.review.count)
+        assertEquals(original.dictationAttempts.size, stats.dictation.count)
+        assertEquals(original, app.backups.capture())
+    }
     @Test fun dictationRecordsRemainReadable() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p4-beta4")

@@ -80,7 +80,8 @@ class StatisticsContractTests(unittest.TestCase):
 
     def test_original_matrix_is_pinned_and_missing_device_evidence_cannot_pass(self):
         registry = baselines()["baselines"]
-        self.assertEqual(12, len(registry)); self.assertEqual(8, len(STATISTICS_EXPORT_BASELINES)); self.assertEqual(7, len(STATISTICS_RESTORE_BASELINES))
+        historical = {name: spec for name, spec in registry.items() if spec["version_code"] < 12}
+        self.assertEqual(12, len(historical)); self.assertEqual(8, len(STATISTICS_EXPORT_BASELINES)); self.assertEqual(7, len(STATISTICS_RESTORE_BASELINES))
         p404 = registry["p4-beta4"]
         self.assertEqual((52799699705, 18261016933), (p404["run_id"], p404["artifact_id"]))
         self.assertEqual("dee953df880c1c5b916585be8ae20dbb050df394", p404["source_commit"])

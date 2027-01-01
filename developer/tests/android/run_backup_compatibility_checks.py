@@ -6,7 +6,9 @@ from pathlib import Path
 import re
 import time
 
-from backup_compatibility import STATISTICS_RESTORE_BASELINES as RESTORE_BASELINES, read_export, transfer_export, verify_export
+from backup_compatibility import STATISTICS_TABLE_CATEGORIES, read_export, transfer_export, verify_export
+from learning_data_contract import RECEIVER_BASELINES as RESTORE_BASELINES, receiver_accepts
+from run_dictation_checks import instrument
 from upgrade_support import (Adb, PACKAGE, baselines, compare_snapshots, database_snapshot,
                              snapshot_summary, validate_baseline, validate_target, write_json)
 from verify_physical_upgrade_ui import Ui
@@ -51,6 +53,15 @@ class Picker:
         self.click(self.find(lambda node: node.get("text") == "P3-03 compatibility.zip"))
 
 
+def counts_description(counts):
+    labels = (("drafts", "份单篇草稿"), ("attempts", "条单篇历史"), ("annotations", "条批注"),
+              ("annotationVersions", "个文章版本"), ("setDrafts", "份套题草稿"), ("setAttempts", "条套题历史"),
+              ("mistakeSources", "份错题来源"), ("mistakes", "条错题"), ("reviewDrafts", "份重练草稿"),
+              ("reviewAttempts", "次重练结果"), ("vocabulary", "条词汇"), ("dictationDrafts", "份听写草稿"),
+              ("dictationAttempts", "次听写结果"), ("vocabularyStudy", "次词汇计时"))
+    return "、".join(f"{counts[key]} {label}" for key, label in labels)
+
+
 def fresh_install(adb, apk, test_apk, expected_hash):
     if adb.run("initial-package", "shell", "pm", "path", PACKAGE, missing=True):
         raise ValueError("Use a fresh emulator with no application installed; downgrade is forbidden")
@@ -65,7 +76,7 @@ def export_candidate(args, adb, report):
     report["build"] = metadata
     report["installed"] = fresh_install(adb, args.apk, args.test_apk, metadata["apk_sha256"])
     report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
-    adb.instrument("export-in-candidate", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", "p3-beta4")
+    instrument(adb, "export-in-candidate", "BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", learningDataExport="true")
     adb.stop()
     source = adb.snapshot(args.output / "database")
     archive = args.output / "candidate-export.zip"
@@ -92,7 +103,8 @@ def restore_original(args, adb, report):
                   direction="candidate-to-" + receiver, source_report=source_report, source_export=export)
     report["installed_receiver"] = fresh_install(adb, args.baseline_apk, args.baseline_test_apk, spec["apk_sha256"])
     report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
-    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android.ProcessPersistenceTest#seed", receiver)
+    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android." + (
+        "StatisticsProcessTest#seed" if receiver == "p4-beta5" else "ProcessPersistenceTest#seed"), receiver)
     report["transferred_archive_sha256"] = transfer_export(adb, archive)
     ui = Ui(adb)
     adb.launch()
@@ -106,7 +118,12 @@ def restore_original(args, adb, report):
         raise ValueError("Receiver must have different learning data and local appearance preferences")
     report["before"] = snapshot_summary(before)
 
-    if export["manifest"]["formatVersion"] > spec["room_version"] - 1:
+    compatible = receiver_accepts(receiver, export["manifest"]["formatVersion"], export["manifest"]["databaseVersion"])
+    report["expected_outcome"] = "restored" if compatible else "rejected"
+    if compatible and any(not before["tables"][table]["rows"] or before["tables"][table] == source["tables"][table]
+                          for table in STATISTICS_TABLE_CATEGORIES):
+        raise ValueError("Same-format receiver must distinguish every populated learning category")
+    if not compatible:
         if not all(export["manifest"]["counts"][category] > 0 for category in ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts", "vocabulary", "dictationDrafts", "dictationAttempts", "vocabularyStudy")):
             raise ValueError("New-format rejection must exercise real set and review records")
         adb.launch()
@@ -138,14 +155,13 @@ def restore_original(args, adb, report):
         Picker(adb).select()
         ui.expect("备份预览")
         ui.expect(f"来源版本：{metadata['version_name']}（{metadata['version_code']}）")
-        ui.expect("兼容：备份格式 1 · 数据库 2")
-        for label, counts in (("备份中", export["manifest"]["counts"]),
-                              ("本机当前", {"drafts": len(before["tables"]["drafts"]["rows"]),
-                                          "attempts": len(before["tables"]["attempts"]["rows"]),
-                                          "annotations": len(before["tables"]["annotations"]["rows"]),
-                                          "annotationVersions": len(before["tables"]["annotation_versions"]["rows"])})):
-            ui.expect(f"{label}：{counts['drafts']} 份草稿、{counts['attempts']} 条历史、"
-                      f"{counts['annotations']} 条批注、{counts['annotationVersions']} 个文章版本")
+        manifest = export["manifest"]
+        ui.expect(f"兼容：备份格式 {manifest['formatVersion']} · 数据库 {manifest['databaseVersion']}")
+        local_counts = {category: len(before["tables"][table]["rows"]) for table, category in STATISTICS_TABLE_CATEGORIES.items()}
+        for label, counts in (("备份中", manifest["counts"]), ("将恢复", manifest["counts"]), ("本机当前", local_counts)):
+            expected_text = label + "：" + counts_description(counts)
+            ui.nodes(lambda node: expected_text in ui.text(node), scroll=True)
+        report["preview_counts"] = dict(archive=manifest["counts"], target=manifest["counts"], local=local_counts)
         ui.click("恢复此备份", scroll=True)
         ui.expect("确认完整覆盖学习数据？")
 
@@ -155,7 +171,7 @@ def restore_original(args, adb, report):
     ui.click("取消恢复", scroll=True)
     ui.expect("已取消恢复")
     adb.stop()
-    report["cancel_comparison"] = compare_snapshots(before, adb.snapshot(args.output / "cancelled"))
+    report["cancel_comparison"] = compare_snapshots(before, adb.snapshot(args.output / "cancelled"), target_version=spec["room_version"])
     preview()
     ui.click("确认覆盖并恢复")
     ui.expect("学习数据已完整恢复")
@@ -163,14 +179,15 @@ def restore_original(args, adb, report):
     adb.stop()
     restored = adb.snapshot(args.output / "restored")
     expected = dict(source, preferences_sha256=before["preferences_sha256"])
-    report["restore_comparison"] = compare_snapshots(expected, restored)
+    report["restore_comparison"] = compare_snapshots(expected, restored, target_version=spec["room_version"])
     report["restored_export"] = verify_export(archive, restored, metadata)
     adb.launch()
     ui.expect("今天，读懂一篇。")
     adb.stop()
     restarted = adb.snapshot(args.output / "restart")
-    report["restart_comparison"] = compare_snapshots(restored, restarted)
+    report["restart_comparison"] = compare_snapshots(restored, restarted, target_version=spec["room_version"])
     report["restart_export"] = verify_export(archive, restarted, metadata)
+    report["restoration_observed"] = True
 
 
 def execute(args):

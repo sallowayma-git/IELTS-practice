@@ -23,8 +23,9 @@ class RestoreProcessTest {
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val stage get() = requireNotNull(InstrumentationRegistry.getArguments().getString("restoreStage"))
     private val signal get() = File(app.filesDir, "restore-test-ready")
-    private fun fixture() = if (InstrumentationRegistry.getArguments().getString("statisticsRestore") == "true") fourteenTableFixture() else if (InstrumentationRegistry.getArguments().getString("dictationRestore") == "true") thirteenTableFixture() else elevenTableFixture()
-    private fun old() = fixture().let { fixture -> fixture.copy(
+    private val learningData get() = InstrumentationRegistry.getArguments().getString("learningDataRestore") == "true"
+    private fun fixture() = if (learningData || InstrumentationRegistry.getArguments().getString("statisticsRestore") == "true") fourteenTableFixture() else if (InstrumentationRegistry.getArguments().getString("dictationRestore") == "true") thirteenTableFixture() else elevenTableFixture()
+    private fun old() = if (learningData) learningDataBefore() else fixture().let { fixture -> fixture.copy(
         drafts = fixture.drafts.map { it.copy(draftJson = it.draftJson + "\n") },
         attempts = emptyList(),
         annotationVersions = fixture.annotationVersions.map { it.copy(createdAt = "2026-12-24T00:00:00Z") },
@@ -101,6 +102,7 @@ class RestoreProcessTest {
             if (stage == "committed") assertTrue(result.message.orEmpty().contains("完整一致"))
             if (stage == "transaction") assertTrue(result.message.orEmpty().contains("未提交"))
             if (stage == "reading") assertTrue(result.message.orEmpty().contains("读取备份已中断"))
+            if (learningData) File(app.filesDir, "learning-recovery-message.txt").writeText(requireNotNull(result.message))
             assertNull(app.restoreJournal.read())
             assertTrue(File(app.cacheDir, "learning-restore-staging").listFiles().orEmpty().isEmpty())
             assertEquals(expected, app.backups.capture())
