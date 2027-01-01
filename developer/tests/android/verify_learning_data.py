@@ -42,10 +42,11 @@ def raw_tests(directory, report, expected):
                                                              row["expected_tests"]), "Skipped or failed raw integration tests")
 
 
-def raw_command(directory, report, name, expected=None):
+def raw_command(directory, report, name, expected=None, missing=False):
     rows = [r for r in report["commands"] if r["name"] == name]
-    require(len(rows) == 1 and rows[0].get("passed") and rows[0].get("returncode") == 0, "Missing raw command: " + name)
+    require(len(rows) == 1 and rows[0].get("passed") and rows[0].get("returncode") in ((0, 1) if missing else (0,)), "Missing raw command: " + name)
     payload = (directory / "logs" / rows[0]["log"]).read_bytes()
+    if missing: require(not payload.strip(), "Expected an absent package without diagnostic errors")
     if expected is not None:
         require(instrumentation_passed(payload.decode("utf-8"), expected), "Missing passing original instrumentation: " + name)
     return payload
@@ -95,12 +96,13 @@ def receiver_paths(root, metadata):
         commands(report, {"initial-package", "seed-in-original-receiver", "readback-transferred-document", "installed-apk"})
         raw_command(directory, report, "seed-in-original-receiver", 1)
         require(hashlib.sha256(raw_command(directory, report, "installed-apk")).hexdigest() == spec["apk_sha256"], "Wrong installed original receiver")
-        require(not raw_command(directory, report, "initial-package").strip(), "Receiver was not a fresh installation")
+        raw_command(directory, report, "initial-package", missing=True)
         original_archive(directory.parent.parent / "baseline/original-artifact.zip", spec)
         donor = directory.parent / "source"; source_report = read(donor / "source-report.json")
         require(source_report == report["source_report"] and source_report.get("passed") and source_report.get("build") == metadata
                 and source_report.get("device", {}).get("sdk") == api, "Wrong donor source, APK or API")
         commands(source_report, {"initial-package", "export-in-candidate", "installed-apk"})
+        raw_command(donor, source_report, "initial-package", missing=True)
         raw_command(donor, source_report, "export-in-candidate", 1)
         require(hashlib.sha256(raw_command(donor, source_report, "installed-apk")).hexdigest() == metadata["apk_sha256"], "Wrong installed donor")
         source = database_snapshot(donor / "database"); archive = donor / "candidate-export.zip"
@@ -229,7 +231,7 @@ def upgrade_statistics(root):
 
 def host_tests(root):
     results = {}
-    for name, minimum in (("python-tests", 143), ("lifecycle-tests", 44)):
+    for name, minimum in (("python-tests", 153), ("lifecycle-tests", 44)):
         output = (root / (name + ".txt")).read_text(encoding="utf-8")
         counts = re.findall(r"^Ran (\d+) tests? in ", output, re.MULTILINE)
         require(len(counts) == 1 and int(counts[0]) >= minimum and re.search(r"^OK\s*$", output, re.MULTILINE)

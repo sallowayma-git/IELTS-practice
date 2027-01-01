@@ -14,8 +14,16 @@ SCENARIOS = ("restore", "cancel", "stale", "provider", "rollback", "late-writes"
 
 def recovery_files(adb, output, label):
     output.mkdir(parents=True, exist_ok=False)
-    journal = adb.run(label + "-journal", "exec-out", "run-as", PACKAGE, "sh", "-c",
-                      "'if test -f files/restore-operation.json; then cat files/restore-operation.json; fi'", binary=True)
+    # shell v2 supplies the existence command's actual exit status. exec-out
+    # passes arguments directly and must not receive shell-layer quote literals.
+    adb.run(label + "-journal-exists", "shell", "run-as", PACKAGE, "sh", "-c",
+            "'test -f files/restore-operation.json'", missing=True)
+    journal = adb.run(label + "-journal", "exec-out", "run-as", PACKAGE, "cat",
+                      "files/restore-operation.json", binary=True) if adb.commands[-1]["returncode"] == 0 else b""
+    if journal:
+        record = json.loads(journal)
+        if record.get("fingerprintVersion") != 6 or not record.get("before"):
+            raise ValueError("Invalid captured recovery journal")
     (output / "journal.json").write_bytes(journal)
     staging = adb.run(label + "-staging", "shell", "run-as", PACKAGE, "sh", "-c",
                       "'find cache/learning-restore-staging -type f'", missing=True)

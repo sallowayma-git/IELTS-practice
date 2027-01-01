@@ -3,11 +3,13 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 from build_info import sha256
 from create_learning_data_kit import index_files, verify_index
 from learning_data_contract import CONTRACT
 from run_device_checks import instrumentation_passed
+from run_learning_data_checks import recovery_files
 from upgrade_support import DATA_FILES, write_json
 from verify_learning_data import (candidate_identity, host_tests, indexed_reports, integration_devices,
                                   raw_command, raw_tests, receiver_outcome, receiver_paths, snapshot_digests)
@@ -107,16 +109,37 @@ class LearningDataEvidenceTests(unittest.TestCase):
         report = dict(commands=[row]); raw_command(self.root, report, "export", 1)
         for rows in ([], [row, row], [dict(row, returncode=1)], [dict(row, passed=False)]):
             with self.subTest(rows=rows), self.assertRaises(ValueError): raw_command(self.root, dict(commands=rows), "export", 1)
+        absent = dict(commands=[dict(row, returncode=1)])
+        with self.assertRaises(ValueError): raw_command(self.root, absent, "export", missing=True)
+        (self.root / "logs/result.txt").write_bytes(b"")
+        self.assertEqual(b"", raw_command(self.root, absent, "export", missing=True))
 
     def test_host_execution_log_cannot_hide_skips_or_reduce_retained_coverage(self):
-        (self.root / "python-tests.txt").write_text("Ran 143 tests in 1s\n\nOK\n")
+        (self.root / "python-tests.txt").write_text("Ran 153 tests in 1s\n\nOK\n")
         (self.root / "lifecycle-tests.txt").write_text("Ran 44 tests in 1s\n\nOK\n")
         (self.root / "content.txt").write_text("Reading pack verified: original contents\n")
         write_json(self.root / "dictionary.txt", dict(rows=770611))
-        self.assertEqual(143, host_tests(self.root)["python-tests"])
-        for text in ("Ran 142 tests in 1s\nOK\n", "Ran 143 tests in 1s\nOK (skipped=1)\n", "Ran 143 tests in 1s\nFAILED\n"):
+        self.assertEqual(153, host_tests(self.root)["python-tests"])
+        for text in ("Ran 152 tests in 1s\nOK\n", "Ran 153 tests in 1s\nOK (skipped=1)\n", "Ran 153 tests in 1s\nFAILED\n"):
             (self.root / "python-tests.txt").write_text(text)
             with self.assertRaises(ValueError): host_tests(self.root)
+
+    def test_recovery_capture_uses_shell_exit_status_and_unquoted_binary_transport(self):
+        for present in (True, False):
+            adb = Mock(); adb.commands = []
+            payload = b'{"fingerprintVersion":6,"before":"before-fingerprint"}'
+            def run(label, *args, **kwargs):
+                if label.endswith("-exists"):
+                    self.assertEqual("shell", args[0]); self.assertTrue(kwargs["missing"])
+                    self.assertEqual("'test -f files/restore-operation.json'", args[-1])
+                    adb.commands.append(dict(returncode=0 if present else 1)); return ""
+                if label.endswith("-journal"):
+                    self.assertTrue(present); self.assertEqual(("exec-out", "run-as", "org.ielts.evo.android.debug", "cat", "files/restore-operation.json"), args)
+                    return payload
+                return ""
+            adb.run.side_effect = run
+            output = self.root / str(present); recovery_files(adb, output, "checkpoint")
+            self.assertEqual(payload if present else b"", (output / "journal.json").read_bytes())
 
 
 if __name__ == "__main__": unittest.main()
