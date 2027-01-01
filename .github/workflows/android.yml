@@ -67,6 +67,7 @@ jobs:
         with:
           cache-read-only: false
       - name: Verify reading content
+        shell: bash
         run: |
           mkdir -p verification-inputs
           python developer/tests/android/convert_reading.py --check 2>&1 | tee verification-inputs/content.txt
