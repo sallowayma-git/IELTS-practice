@@ -8,6 +8,7 @@ import time
 
 from backup_compatibility import STATISTICS_TABLE_CATEGORIES, read_export, transfer_export, verify_export
 from learning_data_contract import RECEIVER_BASELINES as RESTORE_BASELINES, receiver_accepts
+from run_dictation_checks import instrument
 from upgrade_support import (Adb, PACKAGE, baselines, compare_snapshots, database_snapshot,
                              snapshot_summary, validate_baseline, validate_target, write_json)
 from verify_physical_upgrade_ui import Ui
@@ -75,7 +76,7 @@ def export_candidate(args, adb, report):
     report["build"] = metadata
     report["installed"] = fresh_install(adb, args.apk, args.test_apk, metadata["apk_sha256"])
     report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
-    adb.instrument("export-in-candidate", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", "p3-beta4")
+    instrument(adb, "export-in-candidate", "BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", learningDataExport="true")
     adb.stop()
     source = adb.snapshot(args.output / "database")
     archive = args.output / "candidate-export.zip"
@@ -102,7 +103,8 @@ def restore_original(args, adb, report):
                   direction="candidate-to-" + receiver, source_report=source_report, source_export=export)
     report["installed_receiver"] = fresh_install(adb, args.baseline_apk, args.baseline_test_apk, spec["apk_sha256"])
     report["window_preflight"] = adb.prepare_window(report["device"]["sdk"])
-    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android.ProcessPersistenceTest#seed", receiver)
+    adb.instrument("seed-in-original-receiver", "org.ielts.evo.android." + (
+        "StatisticsProcessTest#seed" if receiver == "p4-beta5" else "ProcessPersistenceTest#seed"), receiver)
     report["transferred_archive_sha256"] = transfer_export(adb, archive)
     ui = Ui(adb)
     adb.launch()
@@ -118,6 +120,9 @@ def restore_original(args, adb, report):
 
     compatible = receiver_accepts(receiver, export["manifest"]["formatVersion"], export["manifest"]["databaseVersion"])
     report["expected_outcome"] = "restored" if compatible else "rejected"
+    if compatible and any(not before["tables"][table]["rows"] or before["tables"][table] == source["tables"][table]
+                          for table in STATISTICS_TABLE_CATEGORIES):
+        raise ValueError("Same-format receiver must distinguish every populated learning category")
     if not compatible:
         if not all(export["manifest"]["counts"][category] > 0 for category in ("setDrafts", "setAttempts", "mistakeSources", "mistakes", "reviewDrafts", "reviewAttempts", "vocabulary", "dictationDrafts", "dictationAttempts", "vocabularyStudy")):
             raise ValueError("New-format rejection must exercise real set and review records")

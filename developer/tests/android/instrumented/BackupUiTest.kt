@@ -57,7 +57,10 @@ class BackupUiTest {
     }
     @Before fun prepare() {
         app.database.clearAllTables()
-        runBlocking { seedBackupFixture(app.database, fourteenTableFixture()); app.preferences.setTheme("system") }
+        runBlocking {
+            seedBackupFixture(app.database, if (InstrumentationRegistry.getArguments().getString("learningDataExport") == "true") learningDataBefore() else fourteenTableFixture())
+            app.preferences.setTheme("system")
+        }
         app.contentResolver.call(provider, "reset", null, null)
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
     }

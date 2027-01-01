@@ -94,6 +94,8 @@ def interrupt(adb, output, kind, stage, arguments):
                 time.sleep(.25)
             else:
                 raise ValueError("Process checkpoint was not observed")
+            if adb.run("checkpoint-observed-" + stage, "exec-out", "run-as", PACKAGE, "cat", signal) != stage:
+                raise ValueError("Checkpoint changed before process termination")
             pid = adb.run("checkpoint-pid", "shell", "pidof", PACKAGE)
             if not pid:
                 raise ValueError("Checkpoint has no live application process")

@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      verify_learning_data:
+        description: Verify P4-06 integrated learning-data backup, original upgrades and same-format recovery
+        type: boolean
+        default: false
       verify_statistics:
         description: Verify P4-05 statistics, vocabulary timing, fourteen-category recovery and original APK compatibility
         type: boolean
@@ -64,10 +68,11 @@ jobs:
           cache-read-only: false
       - name: Verify reading content
         run: |
-          python developer/tests/android/convert_reading.py --check
-          python developer/tests/android/convert_dictionary.py --check
-          python -m unittest discover -s developer/tests/android -p 'test_*.py' -v
-          python -m unittest discover -s developer/project -p 'test_*.py' -v
+          mkdir -p verification-inputs
+          python developer/tests/android/convert_reading.py --check 2>&1 | tee verification-inputs/content.txt
+          python developer/tests/android/convert_dictionary.py --check 2>&1 | tee verification-inputs/dictionary.txt
+          python -m unittest discover -s developer/tests/android -p 'test_*.py' -v 2>&1 | tee verification-inputs/python-tests.txt
+          python -m unittest discover -s developer/project -p 'test_*.py' -v 2>&1 | tee verification-inputs/lifecycle-tests.txt
       - name: Install pinned SDK packages
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Restore authorized internal signing key
@@ -97,7 +102,9 @@ jobs:
           git diff --exit-code -- apps/android/app/schemas
           test -z "$(git status --porcelain -- apps/android/app/schemas)"
       - name: Record exact build provenance
-        run: python developer/tests/android/build_info.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output apps/android/app/build/reports/build-info.json
+        run: |
+          cp -r verification-inputs apps/android/app/build/reports/
+          python developer/tests/android/build_info.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output apps/android/app/build/reports/build-info.json
       - name: Package physical tablet acceptance kit
         if: github.event_name != 'pull_request'
         run: python developer/tests/android/create_tablet_kit.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --build-info apps/android/app/build/reports/build-info.json --output apps/android/app/build/tablet-kit
@@ -210,7 +217,7 @@ jobs:
             emulator.log
 
   upgrade:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_statistics || inputs.verify_dictation || inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_learning_data || inputs.verify_statistics || inputs.verify_dictation || inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -218,7 +225,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05, p2-beta2, p3-beta3, p3-beta4, p3-beta5, p3-stable, p4-beta1, p4-beta2, p4-beta3, p4-beta4]
+        baseline: ${{ fromJSON(inputs.verify_learning_data && '["p1","p2-04","p2-05","p2-beta2","p3-beta3","p3-beta4","p3-beta5","p3-stable","p4-beta1","p4-beta2","p4-beta3","p4-beta4","p4-beta5"]' || '["p1","p2-04","p2-05","p2-beta2","p3-beta3","p3-beta4","p3-beta5","p3-stable","p4-beta1","p4-beta2","p4-beta3","p4-beta4"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -275,7 +282,7 @@ jobs:
             emulator.log
 
   backup-compatibility:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_statistics || inputs.verify_dictation || inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_learning_data || inputs.verify_statistics || inputs.verify_dictation || inputs.verify_vocabulary || inputs.verify_mistakes || inputs.verify_sets || inputs.verify_beta || inputs.verify_stable)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -283,7 +290,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        receiver: [p3-beta4, p3-beta5, p3-stable, p4-beta1, p4-beta2, p4-beta3, p4-beta4]
+        receiver: ${{ fromJSON(inputs.verify_learning_data && '["p3-beta4","p3-beta5","p3-stable","p4-beta1","p4-beta2","p4-beta3","p4-beta4","p4-beta5"]' || '["p3-beta4","p3-beta5","p3-stable","p4-beta1","p4-beta2","p4-beta3","p4-beta4"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -307,7 +314,7 @@ jobs:
         run: |
           sdkmanager 'build-tools;37.0.0' platform-tools
           python developer/tests/android/download_upgrade_baseline.py --baseline "$RECEIVER" --output baseline
-      - name: Export candidate and verify rejection in a fresh original application
+      - name: Export candidate and verify the format contract in a fresh original application
         env:
           API: ${{ matrix.api }}
           RECEIVER: ${{ matrix.receiver }}
@@ -344,7 +351,7 @@ jobs:
             *-emulator.log
 
   dictation-device:
-    if: github.event_name == 'workflow_dispatch' && (inputs.verify_dictation || inputs.verify_statistics)
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_learning_data || inputs.verify_dictation || inputs.verify_statistics)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -394,7 +401,7 @@ jobs:
             emulator.log
 
   statistics-device:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_statistics
+    if: github.event_name == 'workflow_dispatch' && (inputs.verify_learning_data || inputs.verify_statistics)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -434,6 +441,15 @@ jobs:
           adb shell input keyevent 82
       - name: Verify vocabulary timing, atomic recovery and process restarts
         run: python developer/tests/android/run_statistics_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output statistics-evidence
+      - name: Verify integrated fourteen-category compatibility and observed interruptions
+        if: inputs.verify_learning_data
+        run: python developer/tests/android/run_learning_data_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output learning-data-evidence
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.verify_learning_data
+        with:
+          name: android-learning-data-device-${{ matrix.api }}
+          retention-days: 90
+          path: learning-data-evidence/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -552,6 +568,64 @@ jobs:
           name: android-statistics-kit
           retention-days: 90
           path: statistics-kit/
+
+  learning-data-evidence:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_learning_data
+    needs: [build, device, statistics-device, dictation-device, upgrade, backup-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - run: sdkmanager 'build-tools;37.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-device-*
+          path: device-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-dictation-device-*
+          path: dictation-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-statistics-device-*
+          path: statistics-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-learning-data-device-*
+          path: learning-data-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-upgrade-*
+          path: upgrade-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-backup-compatibility-*
+          path: compatibility-artifacts
+      - name: Independently recompute compatibility from raw evidence
+        run: python developer/tests/android/verify_learning_data.py --build-root build-artifacts --device-reports device-artifacts --dictation-reports dictation-artifacts --statistics-reports statistics-artifacts --learning-data-reports learning-data-artifacts --upgrade-reports upgrade-artifacts --compatibility-reports compatibility-artifacts --expected-source "${{ github.sha }}" --output learning-data-kit/verification.json
+      - name: Package exact tested binaries and the complete evidence index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python developer/tests/android/create_learning_data_kit.py --build-root build-artifacts --raw-root device-artifacts dictation-artifacts statistics-artifacts learning-data-artifacts upgrade-artifacts compatibility-artifacts --output learning-data-kit --run-id "${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-learning-data-kit
+          retention-days: 90
+          path: learning-data-kit/
 
   set-evidence:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_sets
