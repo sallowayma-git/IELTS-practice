@@ -1,0 +1,378 @@
+{
+  "candidate": {
+    "version_name": "0.3.0-beta.6",
+    "version_code": 13,
+    "room_version": 7,
+    "backup_format_version": 6
+  },
+  "statistics": {
+    "at": "2027-01-01T12:00:00Z",
+    "zone": "UTC"
+  },
+  "supported_backup_pairs": [
+    [
+      1,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      6,
+      7
+    ]
+  ],
+  "matrix": {
+    "apis": [
+      "26",
+      "37"
+    ],
+    "upgrade": [
+      "p1",
+      "p2-04",
+      "p2-05",
+      "p2-beta2",
+      "p3-beta3",
+      "p3-beta4",
+      "p3-beta5",
+      "p3-stable",
+      "p4-beta1",
+      "p4-beta2",
+      "p4-beta3",
+      "p4-beta4",
+      "p4-beta5"
+    ],
+    "forward_import": [
+      "p3-beta3",
+      "p3-beta4",
+      "p3-beta5",
+      "p3-stable",
+      "p4-beta1",
+      "p4-beta2",
+      "p4-beta3",
+      "p4-beta4",
+      "p4-beta5"
+    ],
+    "reject_format6": [
+      "p3-beta4",
+      "p3-beta5",
+      "p3-stable",
+      "p4-beta1",
+      "p4-beta2",
+      "p4-beta3",
+      "p4-beta4"
+    ],
+    "accept_format6": [
+      "p4-beta5"
+    ]
+  },
+  "tables": [
+    {
+      "table": "drafts",
+      "columns": [
+        "assetId",
+        "draftId",
+        "revision",
+        "updatedAt",
+        "draftJson",
+        "assetJson"
+      ],
+      "category": "drafts",
+      "introduced_room": 1,
+      "introduced_backup": 1,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "attempts",
+      "columns": [
+        "id",
+        "assetId",
+        "title",
+        "submittedAt",
+        "correct",
+        "total",
+        "durationMs",
+        "attemptJson"
+      ],
+      "category": "attempts",
+      "introduced_room": 1,
+      "introduced_backup": 1,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "annotation_versions",
+      "columns": [
+        "id",
+        "assetId",
+        "title",
+        "createdAt",
+        "assetJson"
+      ],
+      "category": "annotationVersions",
+      "introduced_room": 2,
+      "introduced_backup": 1,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "annotations",
+      "columns": [
+        "id",
+        "versionId",
+        "blockIndex",
+        "start",
+        "end",
+        "quote",
+        "note",
+        "createdAt",
+        "updatedAt",
+        "revision"
+      ],
+      "category": "annotations",
+      "introduced_room": 2,
+      "introduced_backup": 1,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "set_drafts",
+      "columns": [
+        "setId",
+        "draftId",
+        "revision",
+        "updatedAt",
+        "draftJson",
+        "snapshotJson"
+      ],
+      "category": "setDrafts",
+      "introduced_room": 3,
+      "introduced_backup": 2,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "set_attempts",
+      "columns": [
+        "id",
+        "setId",
+        "title",
+        "submittedAt",
+        "correct",
+        "total",
+        "durationMs",
+        "attemptJson"
+      ],
+      "category": "setAttempts",
+      "introduced_room": 3,
+      "introduced_backup": 2,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "mistake_sources",
+      "columns": [
+        "id",
+        "snapshotJson"
+      ],
+      "category": "mistakeSources",
+      "introduced_room": 4,
+      "introduced_backup": 3,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "mistakes",
+      "columns": [
+        "id",
+        "sourceId",
+        "entryJson"
+      ],
+      "category": "mistakes",
+      "introduced_room": 4,
+      "introduced_backup": 3,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "review_drafts",
+      "columns": [
+        "mistakeId",
+        "draftId",
+        "revision",
+        "updatedAt",
+        "draftJson"
+      ],
+      "category": "reviewDrafts",
+      "introduced_room": 4,
+      "introduced_backup": 3,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "review_attempts",
+      "columns": [
+        "id",
+        "mistakeId",
+        "sequence",
+        "submittedAt",
+        "correct",
+        "total",
+        "durationMs",
+        "attemptJson"
+      ],
+      "category": "reviewAttempts",
+      "introduced_room": 4,
+      "introduced_backup": 3,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "vocabulary_entries",
+      "columns": [
+        "id",
+        "identity",
+        "createdAt",
+        "updatedAt",
+        "revision",
+        "entryJson"
+      ],
+      "category": "vocabulary",
+      "introduced_room": 5,
+      "introduced_backup": 4,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "dictation_drafts",
+      "columns": [
+        "id",
+        "revision",
+        "updatedAt",
+        "draftJson"
+      ],
+      "category": "dictationDrafts",
+      "introduced_room": 6,
+      "introduced_backup": 5,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "dictation_attempts",
+      "columns": [
+        "id",
+        "submittedAt",
+        "correct",
+        "total",
+        "durationMs",
+        "attemptJson"
+      ],
+      "category": "dictationAttempts",
+      "introduced_room": 6,
+      "introduced_backup": 5,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    },
+    {
+      "table": "vocabulary_study",
+      "columns": [
+        "id",
+        "kind",
+        "entryId",
+        "lookupKey",
+        "startedAt",
+        "updatedAt",
+        "durationMs",
+        "revision"
+      ],
+      "category": "vocabularyStudy",
+      "introduced_room": 7,
+      "introduced_backup": 6,
+      "evidence": [
+        "original-upgrade",
+        "export-preview-restore",
+        "atomic-rollback",
+        "interrupted-restore"
+      ]
+    }
+  ],
+  "local_state": {
+    "preserved": [
+      "files/datastore/display.preferences_pb"
+    ],
+    "recovery": [
+      "files/restore-operation.json",
+      "cache/learning-backup-staging",
+      "cache/learning-restore-staging"
+    ],
+    "rebuildable": [
+      "no_backup/dictionary"
+    ]
+  }
+}

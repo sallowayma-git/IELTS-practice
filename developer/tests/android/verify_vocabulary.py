@@ -93,8 +93,14 @@ def devices(root, metadata, additional_tests=None):
     return found
 
 
-def upgrades(root, metadata, target_version=5, export_baselines=VOCABULARY_EXPORT_BASELINES):
-    registry = baselines()["baselines"]
+def upgrades(root, metadata, target_version=5, export_baselines=VOCABULARY_EXPORT_BASELINES, upgrade_baselines=None):
+    require(type(metadata.get("version_code")) is int, "Missing candidate version for upgrade matrix")
+    if upgrade_baselines is not None:
+        require(set(upgrade_baselines) <= set(baselines()["baselines"]), "Unknown upgrade baseline")
+    registry = {name: spec for name, spec in baselines()["baselines"].items()
+                if name in upgrade_baselines} if upgrade_baselines is not None else {
+                    name: spec for name, spec in baselines()["baselines"].items()
+                    if spec["version_code"] < metadata["version_code"]}
     expected = {(api, name) for api in ("26", "37") for name in registry}
     found, forward = {}, []
     for path in Path(root).rglob("upgrade-report.json"):
