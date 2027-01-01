@@ -3,6 +3,7 @@ import unittest
 
 from learning_data_contract import CONTRACT, MATRIX, receiver_accepts, validate_inventory
 from upgrade_support import baselines
+from run_backup_compatibility_checks import counts_description
 
 
 class LearningDataContractTests(unittest.TestCase):
@@ -31,6 +32,16 @@ class LearningDataContractTests(unittest.TestCase):
             self.assertFalse(receiver_accepts(baseline, 6, 7))
         for pair in ((7, 8), (6, 6), (5, 6)):
             with self.subTest(pair=pair), self.assertRaises(ValueError): receiver_accepts("p4-beta5", *pair)
+
+    def test_compatible_preview_requires_all_fourteen_counts(self):
+        counts = {row["category"]: index + 1 for index, row in enumerate(CONTRACT["tables"])}
+        description = counts_description(counts)
+        self.assertEqual(14, len(description.split("、")))
+        self.assertIn(f"{counts['vocabularyStudy']} 次词汇计时", description)
+        self.assertIn(f"{counts['mistakeSources']} 份错题来源", description)
+        for key in counts:
+            incomplete = dict(counts); incomplete.pop(key)
+            with self.subTest(category=key), self.assertRaises(KeyError): counts_description(incomplete)
 
 
 if __name__ == "__main__": unittest.main()
