@@ -6,6 +6,10 @@ acceptance. It retains version **0.3.0-beta.6 / 13**, package
 backup format **6**. Source commit and both APK digests distinguish each candidate.
 P4-08 owns the subsequent distribution version and installation kit.
 
+Completed pre-review results, exact binary identities, independent artifact replay
+and separate physical/TalkBack coverage are recorded in the
+[P4-07 verification report](reports/p4-07/README.md).
+
 ## Integrated emulator journey
 
 `StudyWorkflowTest` performs four separately invoked stages. The host runner

@@ -1,0 +1,191 @@
+{
+  "task": "P4-07",
+  "issue": 52,
+  "pull_request": 63,
+  "checked_on": "2027-01-02",
+  "review_evidence_complete": true,
+  "integration_acceptance": "Pending separately authorized merge, fresh main/Source-to-Base checks and independent acceptance",
+  "build": {
+    "source_commit": "51d74cdf6d0e1e1d15de4e25809b41c4acd6b122",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 13,
+    "version_name": "0.3.0-beta.6",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "reading_sets_sha256": "5dfee4903b0ac55e310c8cd73fa9c6b3328c64d4e511b6e32e016a564ff1db9d",
+    "dictionary_sha256": "e9363235597655c87b854a989ccc4833108152ef21e91ccf369d4c08eed891ec",
+    "dictionary_inventory_sha256": "7d8ac7b5e6a0483cc319845b9267d9b2c57872211af37309d4c4f4074b770f08",
+    "room_version": 7,
+    "backup_format_version": 6,
+    "application_assets": [
+      "assets/dictionary/ecdict.pack",
+      "assets/dictionary/inventory.json",
+      "assets/licenses/ECDICT-MIT.txt",
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json",
+      "assets/reading/sets.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/53267290902",
+    "run_attempt": "1",
+    "apk_sha256": "34699c375645fa43725a7fdaa8f008f7aae479d88a836a887ad5edb60c511efb",
+    "test_apk_sha256": "c02f07669abbce50489a7c57af991cdbc2991bb44be6725d3d3deae14214cc4f",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "ci": {
+    "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/53267290902",
+    "successful_attempt": 2,
+    "successful_jobs": 66,
+    "required_jobs_failed": 0,
+    "first_attempt_failed_jobs": [
+      "backup-compatibility (26, p4-beta4)",
+      "upgrade (26, p3-beta3)"
+    ]
+  },
+  "host": {
+    "android_python_tests": 170,
+    "project_lifecycle_tests": 44,
+    "jvm_tests": 101,
+    "lint_errors": 0,
+    "evidence_validator_tests": 17,
+    "content_checked": true,
+    "dictionary_entries": 770611
+  },
+  "study": {
+    "passed": true,
+    "source_commit": "51d74cdf6d0e1e1d15de4e25809b41c4acd6b122",
+    "executed_tests": 36,
+    "profiles": [
+      {
+        "api": "26",
+        "profile": "phone",
+        "tests": 6,
+        "process_restarts": 3
+      },
+      {
+        "api": "26",
+        "profile": "phone-large-dark",
+        "tests": 6,
+        "process_restarts": 3
+      },
+      {
+        "api": "37",
+        "profile": "phone",
+        "tests": 6,
+        "process_restarts": 3
+      },
+      {
+        "api": "37",
+        "profile": "phone-large-dark",
+        "tests": 6,
+        "process_restarts": 3
+      },
+      {
+        "api": "37",
+        "profile": "tablet",
+        "tests": 6,
+        "process_restarts": 3
+      },
+      {
+        "api": "37",
+        "profile": "tablet-large-dark",
+        "tests": 6,
+        "process_restarts": 3
+      }
+    ],
+    "reading_score": [
+      39,
+      40
+    ],
+    "retry_score": [
+      1,
+      1
+    ],
+    "dictation_score": [
+      1,
+      1
+    ]
+  },
+  "retained": {
+    "passed": true,
+    "independently_replayed_source": "79933f5ef3a9f8c87a13c4fe0c97094def6cba4f",
+    "run_url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/53263006517",
+    "same_application_and_test_apk_bytes": true,
+    "retained_executions": 350,
+    "retained_configurations": 13,
+    "dictation_executions": 58,
+    "statistics_executions": 34,
+    "integration_executions": 84,
+    "observed_integration_interruptions": 6,
+    "original_upgrade_paths": 26,
+    "legacy_import_paths": 18,
+    "reverse_rejections": 14,
+    "same_format_restores": 2,
+    "verified_database_snapshots": 488,
+    "raw_index": {
+      "passed": true,
+      "source_commit": "79933f5ef3a9f8c87a13c4fe0c97094def6cba4f",
+      "indexed_files": 13645,
+      "indexed_bytes": 7471364254,
+      "raw_index_sha256": "ffe8a0ee47b325d692ebe9d234e057c48c0bf9ea895a23b3b4ef4570336ef5ed",
+      "local_derived_reports_excluded": 1
+    }
+  },
+  "physical": {
+    "passed": true,
+    "model": "ELN-W09",
+    "api": 33,
+    "source_commit": "51d74cdf6d0e1e1d15de4e25809b41c4acd6b122",
+    "apk_sha256": "34699c375645fa43725a7fdaa8f008f7aae479d88a836a887ad5edb60c511efb",
+    "all_fourteen_tables_preserved_after_restart": true,
+    "original_learning_rows_preserved": true,
+    "original_display_preferences_restored": true,
+    "original_system_settings_restored": true,
+    "original_speaker_volumes_restored": true,
+    "talkback_disabled": true,
+    "talkback_logging_default_restored": true,
+    "talkback_overlay_disabled": true,
+    "statistics_unchanged": true,
+    "archive_sha256": "ad4373ef7b6adba1c8f970b04c101f5139687caa2436cdc1a31973255f841e3a",
+    "reading_score": [
+      39,
+      40
+    ],
+    "retry_score": [
+      1,
+      1
+    ],
+    "dictation_score": [
+      1,
+      1
+    ]
+  },
+  "talkback": {
+    "identity": "Official Google TalkBack source built as an open-source verification tool, not a Google Play release",
+    "source_commit": "229212fdf5842191d0a93fc95d9ca1423b346866",
+    "package": "com.android.talkback",
+    "version": "TfPu_release_16_2-2027_01_02_0547",
+    "tool_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/53256030484",
+    "apk_sha256": "a40bfaa84fa9a48a6b422e26ed3cfde156c31d20883ce48c0ee6c687b78ab2a9",
+    "certificate_sha256": "9e22deea866b78a07069ed6721d56b8a154b6afee8a676d35bf1f324b6c243b1",
+    "actual_device": "ELN-W09 / API 33",
+    "actual_navigation": "UHID keyboard, TalkBack Meta+Left/Right and Meta+Space; screen and speech-event observations",
+    "english_audibility": "Confirmed by the device operator",
+    "chinese_audibility": "Initially unclear; confirmed clear after selecting Chinese for eSpeak",
+    "offline_word_audibility": "Complete and clear pronunciation confirmed by the device operator with network disabled",
+    "digital_recording": "REMOTE_SUBMIX did not clearly capture accessibility speech; those recordings are not successful audio-content evidence",
+    "speech_engine": "eSpeak 1.52.0 / en-GB / en-gb",
+    "espeak_apk_sha256": "741b46abf84d843f9b0cce80136f60ffee9b9fe591601b9701aa2a9ff99c9ddf"
+  },
+  "retention": {
+    "ci_days": 90,
+    "physical_raw": "Ignored local storage only; retain through at least 2027-04-02",
+    "public_scope": "Sanitized results, exact source/binary identities and verification digests; no raw user database, device identifier or unreviewed screenshot"
+  }
+}
