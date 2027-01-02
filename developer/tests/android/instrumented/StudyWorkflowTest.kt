@@ -181,6 +181,7 @@ class StudyWorkflowTest {
         click("mistake-back"); waitFor("mistake-retry"); click("mistake-back"); waitFor("mistake-list")
         click("nav-HISTORY"); click("records-history-tab"); waitFor("history-list")
         val history = runBlocking { app.repository.history.first().single() }
+        compose.onNodeWithTag("history-list").performScrollToNode(hasTestTag("history-${history.key}"))
         compose.onNodeWithTag("history-${history.key}").performScrollTo().performClick(); waitFor("set-review-score")
         click("review-set-passage-1"); click("review-toggle-passage"); waitFor("passage-list")
         val asset = reading.state.value.review!!.asset
@@ -245,8 +246,16 @@ class StudyWorkflowTest {
     }
     private fun picker() = compose.waitUntil(20_000) { device.hasObject(By.pkg(Pattern.compile(".*documentsui"))) }
     private fun systemClick(selector: BySelector) {
-        val node = device.wait(Until.findObject(selector), 10_000) ?: error("Missing system control: $selector")
-        val bounds = node.visibleBounds; assertTrue(device.click(bounds.centerX(), bounds.centerY()))
+        repeat(5) {
+            device.waitForIdle()
+            val bounds = try { device.wait(Until.findObject(selector), 2_000)?.visibleBounds }
+                catch (_: StaleObjectException) { null }
+            if (bounds != null && !bounds.isEmpty) {
+                assertTrue(device.click(bounds.centerX(), bounds.centerY()))
+                return
+            }
+        }
+        error("System control did not settle: $selector")
     }
     private fun importBackup(bytes: ByteArray) {
         app.contentResolver.call(provider, "import", null, Bundle().apply { putByteArray("bytes", bytes) })
