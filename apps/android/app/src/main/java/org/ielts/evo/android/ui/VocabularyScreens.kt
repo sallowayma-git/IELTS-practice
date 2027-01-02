@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +40,7 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
         return
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).testTag("vocabulary-screen")) {
-        Text("词汇", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
+        Text("词汇", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp).semantics { heading() })
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilterChip(!state.savedTab && !dictationTab, { if (dictation != null) dictation.tab(false) { model.tab(false) } else model.tab(false) }, label = { Text("查词") }, modifier = Modifier.testTag("vocabulary-lookup-tab"))
@@ -108,10 +109,12 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             val short = maxHeight < 300.dp
             Surface(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (short) 4.dp else 16.dp).testTag("vocabulary-dialog")) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (short) 4.dp else 16.dp).testTag("vocabulary-dialog").semantics {
+                    paneTitle = if (state.editor != null) "收藏词汇" else if (state.detail != null) "词汇详情" else "离线查词"
+                }) {
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         if (!short) Text(if (state.editor != null) "收藏词汇" else if (state.detail != null) "词汇详情" else "离线查词",
-                            style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 12.dp))
+                            style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 12.dp).semantics { heading() })
                         if (state.editor != null) Button(onClick = model::save, enabled = enabled, modifier = Modifier.testTag("vocabulary-save")) { Text("保存词汇") }
                         TextButton(onClick = model::close, enabled = !state.busy, modifier = Modifier.testTag("vocabulary-close")) { Text("关闭") }
                     }
@@ -143,7 +146,7 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
                                 if (!result.available) {
                                     Text("离线词典暂时不可用。已收藏的词汇仍可阅读和编辑。", modifier = Modifier.testTag("dictionary-unavailable"))
                                     TextButton(onClick = model::retryDictionary, enabled = enabled) { Text("重新准备词典") }
-                                } else if (result.exact == null && state.query.isNotBlank()) Text("未收录", modifier = Modifier.testTag("dictionary-missing"))
+                                } else if (result.exact == null && state.query.isNotBlank()) Text("未收录", modifier = Modifier.testTag("dictionary-missing").semantics { liveRegion = LiveRegionMode.Polite })
                                 result.exact?.let { entry ->
                                     Text(entry.word, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("dictionary-headword"))
                                     if (entry.phonetic.isNotBlank()) Text(entry.phonetic)
@@ -166,9 +169,9 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
                             }
                         }
                         state.timingError?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
-                        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("vocabulary-error")) }
+                        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("vocabulary-error").semantics { liveRegion = LiveRegionMode.Polite }) }
                         state.duplicate?.let { TextButton(onClick = { model.showDuplicate(true) }, modifier = Modifier.testTag("vocabulary-open-duplicate")) { Text("查看已有记录") } }
-                        state.notice?.let { Text(it, modifier = Modifier.testTag("vocabulary-notice")) }
+                        state.notice?.let { Text(it, modifier = Modifier.testTag("vocabulary-notice").semantics { liveRegion = LiveRegionMode.Polite }) }
                         Spacer(Modifier.height(16.dp))
                     }
                 }

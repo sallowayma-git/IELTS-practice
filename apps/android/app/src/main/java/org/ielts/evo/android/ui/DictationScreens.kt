@@ -3,6 +3,8 @@ package org.ielts.evo.android.ui
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,10 +13,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -26,7 +29,7 @@ import org.ielts.evo.android.domain.*
 fun DictationScreenContent(model: DictationViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val enabled = !state.busy && !state.operation
-    var voiceSettings by remember { mutableStateOf(false) }
+    var voiceSettings by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().testTag("dictation-screen")) {
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("dictation-list"), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -34,13 +37,13 @@ fun DictationScreenContent(model: DictationViewModel) {
             item {
                 if (state.screen != DictationScreen.HOME) TextButton(onClick = { model.back() }, enabled = enabled,
                     modifier = Modifier.testTag("dictation-back")) { Text("保存并返回听写") }
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("dictation-error")) }
-                state.notice?.let { Text(it, modifier = Modifier.testTag("dictation-notice")) }
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("dictation-error").semantics { liveRegion = LiveRegionMode.Polite }) }
+                state.notice?.let { Text(it, modifier = Modifier.testTag("dictation-notice").semantics { liveRegion = LiveRegionMode.Polite }) }
             }
             when (state.screen) {
                 DictationScreen.HOME -> {
                     item {
-                        Text("离线听写", style = MaterialTheme.typography.titleLarge)
+                        Text("离线听写", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         Text("用已安装的英语离线语音练习收藏词汇。每词提交后查看反馈，未完成的轮次会分别保存。")
                         Button(onClick = { model.newRound() }, enabled = enabled, modifier = Modifier.testTag("dictation-new")) { Text("新建练习") }
                         Text("未完成轮次（${state.drafts.size}）", style = MaterialTheme.typography.titleMedium)
@@ -73,7 +76,7 @@ fun DictationScreenContent(model: DictationViewModel) {
                 }
                 DictationScreen.CREATE -> {
                     item {
-                        Text("新建听写", style = MaterialTheme.typography.titleLarge)
+                        Text("新建听写", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(null to "手动选词", 10 to "随机 10 词", 20 to "随机 20 词").forEach { (count, text) ->
                                 FilterChip(state.count == count, { model.mode(count) }, enabled = enabled, label = { Text(text) },
@@ -109,15 +112,15 @@ fun DictationScreenContent(model: DictationViewModel) {
                 DictationScreen.PRACTICE -> state.draft?.let { draft ->
                     item {
                         Text("第 ${draft.index + 1} / ${draft.items.size} 词", style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.testTag("dictation-progress"))
+                            modifier = Modifier.testTag("dictation-progress").semantics { heading() })
                         Text("练习用时 ${state.elapsedMs / 1000} 秒")
                         if (state.saveError != null) {
-                            Text(state.saveError!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("dictation-save-error"))
+                            Text(state.saveError!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("dictation-save-error").semantics { liveRegion = LiveRegionMode.Polite })
                             TextButton(onClick = model::retrySave, enabled = enabled) { Text("重试保存") }
                         } else Text(if (state.savedRevision >= draft.revision) "已保存" else "正在保存…", modifier = Modifier.testTag("dictation-save-state"))
                         if (draft.feedback) {
                             Text("本词反馈已保存", modifier = Modifier.testTag("dictation-feedback"))
-                            DictationFeedback(draft.items[draft.index], draft.current)
+                            DictationFeedback(draft.items[draft.index], draft.current, announce = true)
                             Button(onClick = { model.next() }, enabled = enabled, modifier = Modifier.testTag("dictation-next")) { Text("下一词") }
                         } else {
                             if (draft.paused) Text("练习已暂停")
@@ -128,8 +131,9 @@ fun DictationScreenContent(model: DictationViewModel) {
                                 TextButton(onClick = model::pause, enabled = enabled, modifier = Modifier.testTag("dictation-pause")) { Text(if (draft.paused) "继续计时" else "暂停") }
                                 TextButton(onClick = { voiceSettings = true }, enabled = enabled, modifier = Modifier.testTag("dictation-voices")) { Text("语音设置") }
                             }
+                            // Keep speech progress readable without speaking over the dictated word.
                             if (state.pending != null) Text("正在播放…", modifier = Modifier.testTag("dictation-playing"))
-                            else Text(if (draft.current.plays > 0) "已完整播放 ${draft.current.plays} 次" else "请先完整播放一次，再提交答案。")
+                            else Text(if (draft.current.plays > 0) "已完整播放 ${draft.current.plays} 次" else "请先完整播放一次，再提交答案。", modifier = Modifier.testTag("dictation-playback-status"))
                             OutlinedTextField(draft.current.input, model::input, enabled = enabled && !draft.paused,
                                 label = { Text("输入听到的词") }, modifier = Modifier.fillMaxWidth().testTag("dictation-input"),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii))
@@ -144,8 +148,8 @@ fun DictationScreenContent(model: DictationViewModel) {
                 }
                 DictationScreen.RESULT -> state.result?.let { result ->
                     item {
-                        Text("本轮完成", style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("dictation-result"))
-                        Text("${result.correct} / ${result.total} 正确", modifier = Modifier.testTag("dictation-score"))
+                        Text("本轮完成", style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("dictation-result").semantics { heading() })
+                        Text("${result.correct} / ${result.total} 正确", modifier = Modifier.testTag("dictation-score").semantics { liveRegion = LiveRegionMode.Polite })
                         Text("练习用时 ${result.draft.durationMs / 1000} 秒 · ${dateLabel(result.submittedAt)}")
                         Text("比较规则 v${result.draft.policyVersion}：忽略大小写及首尾、连续空白；保留标点、连字符和词形差异。")
                     }
@@ -177,7 +181,8 @@ fun DictationScreenContent(model: DictationViewModel) {
     var settingsError by remember { mutableStateOf(false) }
     val enabled = !state.busy && !state.operation
     AlertDialog(onDismissRequest = { if (enabled) dismiss() }, title = { Text("系统英语离线语音") }, text = {
-        Column {
+        LazyColumn(Modifier.testTag("dictation-voice-list").selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("仅使用已安装且不需要联网的英语资源，语速与音高均为 1.0。")
             VoiceSummary(state.voice)
             TextButton(onClick = { model.detect() }, enabled = enabled, modifier = Modifier.testTag("dictation-detect")) { Text("重新检测") }
@@ -185,25 +190,28 @@ fun DictationScreenContent(model: DictationViewModel) {
                 settingsError = runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.isFailure &&
                     runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }.isFailure
             }, enabled = enabled, modifier = Modifier.testTag("dictation-system-settings")) { Text("打开系统语音设置") }
-            if (settingsError) Text("无法打开设置，请从设备设置中打开文字转语音。")
+            if (settingsError) Text("无法打开设置，请从设备设置中打开文字转语音。", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (state.catalog?.voices.isNullOrEmpty()) Text("未检测到可用语音。请在系统设置中准备英语离线资源，然后返回重新检测。")
             if (state.catalog?.unavailableEngines?.let { it > 0 } == true) Text("部分引擎初始化失败，可在系统设置中检查后重试。")
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                items(state.catalog?.voices.orEmpty(), key = { "${it.engine}:${it.name}:${it.locale}" }) { voice ->
-                    TextButton(onClick = { model.voice(voice) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                        Text("${if (state.voice == voice) "✓ " else ""}${voice.engineLabel}\n${voice.locale} · ${voice.name}")
-                    }
+          } }
+            items(state.catalog?.voices.orEmpty(), key = { "${it.engine}:${it.name}:${it.locale}" }) { voice ->
+                Row(Modifier.fillMaxWidth().selectable(state.voice == voice, enabled = enabled, role = Role.RadioButton,
+                    onClick = { model.voice(voice) }).padding(vertical = 8.dp).testTag("dictation-voice-${voice.name}")) {
+                    RadioButton(selected = state.voice == voice, onClick = null, enabled = enabled)
+                    Text("${voice.engineLabel}\n${voice.locale} · ${voice.name}", Modifier.weight(1f).padding(start = 8.dp))
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = dismiss, enabled = enabled) { Text("返回练习") } })
+    }, confirmButton = { TextButton(onClick = dismiss, enabled = enabled, modifier = Modifier.testTag("dictation-voice-close")) { Text("返回练习") } })
 }
 
 /** Only composed after a committed answer, never hidden behind accessibility semantics. */
-@Composable private fun DictationFeedback(item: DictationItem, progress: DictationProgress) {
+@Composable private fun DictationFeedback(item: DictationItem, progress: DictationProgress, announce: Boolean = false) {
     val answer = requireNotNull(progress.answer)
-    Text(if (answer.correct) "正确" else "错误", modifier = Modifier.testTag("dictation-correctness"))
+    Text(if (answer.correct) "正确" else "错误", modifier = Modifier.testTag("dictation-correctness").semantics {
+        if (announce) liveRegion = LiveRegionMode.Polite
+    })
     Text("原答案：${item.word}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("dictation-original"))
     Text("你的输入：${answer.input.ifEmpty { "（空）" }}${if (answer.unknown) "（不知道）" else ""}")
     item.entries.forEach { entry ->
