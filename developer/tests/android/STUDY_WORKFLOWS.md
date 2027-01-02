@@ -55,6 +55,14 @@ regression, statistics, dictation, original-APK upgrade, backup compatibility an
 interruption gates remain required; the new matrix does not replace them.
 Automated semantics and accessibility trees are **not TalkBack acceptance**.
 
+The study and retained compatibility aggregators use `download_ci_evidence.py`
+to select each artifact by creation time, with ID only as a timestamp tie-breaker.
+Artifact IDs alone do not establish rerun order. The downloader checks the run,
+source and archive digest before extraction and retains an artifact-selection
+report. Superseded artifacts remain in Actions for the full retention period.
+The latest failed artifact must still fail verification; selection never depends
+on a test result, and an expired latest artifact cannot fall back to an older one.
+
 When the official store is unavailable on the selected device, dispatch the same
 workflow with `build_talkback_only=true` to build the official Google TalkBack
 source at `229212fdf5842191d0a93fc95d9ca1423b346866` using JDK 17 and Gradle 8.13.
