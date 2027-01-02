@@ -113,7 +113,7 @@ fun DictationScreenContent(model: DictationViewModel) {
                     item {
                         Text("第 ${draft.index + 1} / ${draft.items.size} 词", style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.testTag("dictation-progress").semantics { heading() })
-                        Text("练习用时 ${state.elapsedMs / 1000} 秒")
+                        Text("练习用时 ${state.elapsedMs / 1000} 秒", modifier = Modifier.testTag("dictation-elapsed"))
                         if (state.saveError != null) {
                             Text(state.saveError!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("dictation-save-error").semantics { liveRegion = LiveRegionMode.Polite })
                             TextButton(onClick = model::retrySave, enabled = enabled) { Text("重试保存") }

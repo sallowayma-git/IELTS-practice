@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -32,7 +33,7 @@ fun BackupControls(model: BackupViewModel, restores: RestoreViewModel) {
             Text(if (state.phase == BackupPhase.FAILED) "重新导出备份" else "导出备份")
         }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("backup-progress"))
-        state.message?.let { Text(it, modifier = Modifier.testTag("backup-status"),
+        state.message?.let { Text(it, modifier = Modifier.testTag("backup-status").semantics { liveRegion = LiveRegionMode.Polite },
             color = if (state.phase == BackupPhase.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         RestoreControls(restores, state.busy)
     }

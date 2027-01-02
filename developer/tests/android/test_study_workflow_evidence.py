@@ -3,10 +3,12 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from backup_compatibility import STATISTICS_TABLE_CATEGORIES
 from build_info import sha256
-from run_study_workflow_checks import ACCESSIBILITY, MATRIX, STAGES
+from run_study_workflow_checks import ACCESSIBILITY, MATRIX, STAGES, execute
 from upgrade_support import TABLE_KEYS
 from verify_study_workflows import (actual_export, candidate, checkpoint_matches,
                                     executed_tests, journey_statistics, reports)
@@ -27,6 +29,21 @@ class StudyEvidenceTest(unittest.TestCase):
 
     def test_accepts_exact_executed_stages(self):
         self.assertEqual(6, executed_tests(self.root, self.report))
+
+    def test_physical_device_is_rejected_before_install_clear_root_or_settings(self):
+        class PhysicalAdb:
+            def __init__(self, *args): self.commands = []
+            def identify(self, kind):
+                assert kind == "emulator"
+                raise ValueError("Physical device rejected")
+            def screenshot(self, name): pass
+            def run(self, name, *args, **kwargs):
+                # Read-only diagnostics are permitted after refusal; no mutation is.
+                if name != "logcat": raise AssertionError("Mutated rejected device: " + name)
+        args = SimpleNamespace(output=self.root / "refusal", serial="physical", profile="phone", adb=None)
+        with patch("run_study_workflow_checks.Adb", PhysicalAdb), self.assertRaisesRegex(ValueError, "Physical device"):
+            execute(args)
+        self.assertFalse(json.loads((args.output / "study-workflow-report.json").read_text())["passed"])
 
     def test_rejects_missing_duplicated_and_reordered_stages(self):
         for transform in (lambda rows: rows[:-1], lambda rows: rows + [rows[0]], lambda rows: list(reversed(rows))):

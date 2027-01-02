@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.ielts.evo.android.domain.Attempt
@@ -22,7 +23,7 @@ fun ReviewScreen(attempt: Attempt, model: EvoViewModel, annotations: AnnotationV
     onHistory: () -> Unit) {
     var showPassage by androidx.compose.runtime.saveable.rememberSaveable(attempt.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onHistory, modifier = Modifier.testTag("review-history")) { Text("‹ 历史记录") }
             TextButton(onClick = { showPassage = !showPassage }, modifier = Modifier.testTag("review-toggle-passage")) { Text(if (showPassage) "答案对照" else "查看原文") }
         }
@@ -40,8 +41,8 @@ fun ReviewScreen(attempt: Attempt, model: EvoViewModel, annotations: AnnotationV
         } else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("review-list"), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 set?.let { whole ->
-                    Text(whole.snapshot.definition.title, style = MaterialTheme.typography.titleLarge)
-                    Text("${scoreLabel(whole.correct)} / 40", style = MaterialTheme.typography.displaySmall, modifier = Modifier.testTag("set-review-score"))
+                    Text(whole.snapshot.definition.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                    Text("${scoreLabel(whole.correct)} / 40", style = MaterialTheme.typography.displaySmall, modifier = Modifier.testTag("set-review-score").semantics { liveRegion = LiveRegionMode.Polite })
                     Text("正确率 ${(whole.correct / 40 * 100).roundToInt()}% · 总用时 ${durationLabel(whole.draft.durationMs)}")
                     whole.snapshot.assets.forEachIndexed { i, asset ->
                         val score = whole.scores.getValue(asset.id)
@@ -50,12 +51,12 @@ fun ReviewScreen(attempt: Attempt, model: EvoViewModel, annotations: AnnotationV
                     HorizontalDivider(Modifier.padding(vertical = 16.dp))
                 }
                 Eyebrow("PRACTICE COMPLETE")
-                Text("练习完成", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                Text("练习完成", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp).semantics { heading() })
                 Text(attempt.asset.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp))
                 Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("${scoreLabel(attempt.score.correct)} / ${scoreLabel(attempt.score.total)}", style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.testTag("review-score"))
+                            color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.testTag("review-score").semantics { if (set == null) liveRegion = LiveRegionMode.Polite })
                         Text(if (set == null) "正确率 ${attempt.score.percentage}% · 用时 ${durationLabel(attempt.draft.durationMs)}" else "本篇正确率 ${attempt.score.percentage}%")
                         LinearProgressIndicator(progress = { attempt.score.accuracy.toFloat() }, modifier = Modifier.fillMaxWidth())
                         Text("${dateLabel(attempt.submittedAt)} · 本次结果已保存", style = MaterialTheme.typography.bodySmall)

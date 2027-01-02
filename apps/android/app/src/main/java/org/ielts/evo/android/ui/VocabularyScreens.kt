@@ -47,7 +47,7 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
             FilterChip(state.savedTab && !dictationTab, { if (dictation != null) dictation.tab(false) { model.tab(true) } else model.tab(true) }, label = { Text("词汇本（${state.entries.size}）") }, modifier = Modifier.testTag("vocabulary-saved-tab"))
             if (dictation != null) FilterChip(dictationTab, { if (!dictationTab) dictation.tab(true) }, label = { Text("听写") }, modifier = Modifier.testTag("vocabulary-dictation-tab"))
         }
-        if (timingError != null) { Text(timingError, color = MaterialTheme.colorScheme.error); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
+        if (timingError != null) { Text(timingError, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
         if (dictationTab) DictationScreenContent(requireNotNull(dictation))
         else if (state.savedTab) {
             OutlinedTextField(state.filter, model::filter, label = { Text("搜索词面、释义或笔记") }, singleLine = true,
@@ -55,10 +55,10 @@ fun VocabularyScreen(model: VocabularyViewModel, dictation: DictationViewModel? 
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("vocabulary-list"), contentPadding = PaddingValues(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
-                    if (state.listError != null) { Text(state.listError!!); TextButton(onClick = model::reload) { Text("重新读取词汇本") } }
+                    if (state.listError != null) { Text(state.listError!!, Modifier.semantics { liveRegion = LiveRegionMode.Polite }); TextButton(onClick = model::reload) { Text("重新读取词汇本") } }
                     else if (!state.loaded) Text("正在读取词汇本…")
                     else if (state.entries.isEmpty()) Text("暂无收藏。在正文长按选词，或通过查词添加词汇。")
-                    state.notice?.let { Text(it) }
+                    state.notice?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 }
                 val query = VocabularyText.word(state.filter)
                 val rows = state.entries.filter { query in VocabularyText.word("${it.word}\n${it.meaning}\n${it.note}") }
@@ -168,7 +168,7 @@ fun VocabularyDialogs(model: VocabularyViewModel) {
                                     enabled = enabled && state.query.isNotBlank(), modifier = Modifier.testTag("vocabulary-custom")) { Text("填写自定义释义") }
                             }
                         }
-                        state.timingError?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
+                        state.timingError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }); TextButton(onClick = model::retryTiming) { Text("重试保存浏览时长") } }
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("vocabulary-error").semantics { liveRegion = LiveRegionMode.Polite }) }
                         state.duplicate?.let { TextButton(onClick = { model.showDuplicate(true) }, modifier = Modifier.testTag("vocabulary-open-duplicate")) { Text("查看已有记录") } }
                         state.notice?.let { Text(it, modifier = Modifier.testTag("vocabulary-notice").semantics { liveRegion = LiveRegionMode.Polite }) }

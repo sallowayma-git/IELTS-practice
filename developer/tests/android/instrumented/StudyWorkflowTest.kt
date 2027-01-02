@@ -44,7 +44,11 @@ class StudyWorkflowTest {
     private fun snapshot() = runBlocking { app.backups.capture() }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun waitFor(tag: String) = compose.waitUntil(40_000) { exists(tag) }
-    private fun click(tag: String) { compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+    private fun click(tag: String) {
+        val node = compose.onNodeWithTag(tag)
+        if (generateSequence(node.fetchSemanticsNode().parent) { it.parent }.any { it.config.contains(SemanticsActions.ScrollBy) }) node.performScrollTo()
+        node.assertIsDisplayed().performClick()
+    }
     private fun start() {
         waitFor("library-list")
         val args = InstrumentationRegistry.getArguments()
@@ -118,6 +122,8 @@ class StudyWorkflowTest {
         compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag("answer-q1"))
         compose.onNodeWithTag("answer-q1").assertTextContains("retained incorrect answer")
         capture("reading-resume")
+        compose.onNodeWithTag("practice-elapsed").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        compose.onNodeWithTag("save-status").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
         click("leave-practice"); waitFor("library-list")
         val saved = snapshot(); assertEquals(1, saved.setDrafts.size); assertTrue(saved.setAttempts.isEmpty())
         val draft = EvoJson.decodeFromString<SetDraft>(saved.setDrafts.single().draftJson)
@@ -130,6 +136,7 @@ class StudyWorkflowTest {
         click("submit-practice"); compose.onNodeWithTag("submit-message").assertTextContains("已答 40 / 40", substring = true)
         click("confirm-submit"); waitFor("set-review-score")
         compose.onNodeWithTag("set-review-score").assertTextEquals("39 / 40")
+        compose.onNodeWithTag("set-review-score").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         val original = snapshot().setAttempts.single()
         click("review-history"); waitFor("nav-MISTAKES"); click("nav-MISTAKES"); waitFor("mistake-list")
         val row = runBlocking { app.mistakes.mistakes.first().single { it.entry.assetId == "p2-high-235" && it.entry.unitId == "q1" } }
@@ -228,6 +235,8 @@ class StudyWorkflowTest {
         compose.onNodeWithTag("dictation-list").performScrollToNode(hasTestTag("dictation-draft-${draft.id}"))
         compose.onNode(hasText("继续练习") and hasAnyAncestor(hasTestTag("dictation-draft-${draft.id}"))).performClick()
         waitFor("dictation-input"); compose.onNodeWithTag("dictation-input").assertTextContains("saved before restart")
+        compose.onNodeWithTag("dictation-elapsed").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        compose.onNodeWithTag("dictation-save-state").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
         click("dictation-pause"); compose.onNodeWithTag("dictation-input").performTextReplacement(" EXAMPLE ")
         click("dictation-play"); compose.waitUntil(40_000) { dictation.state.value.draft?.current?.plays == 1 && !dictation.state.value.busy }
         click("dictation-submit"); waitFor("dictation-result"); compose.onNodeWithTag("dictation-score").assertTextEquals("1 / 1 正确")

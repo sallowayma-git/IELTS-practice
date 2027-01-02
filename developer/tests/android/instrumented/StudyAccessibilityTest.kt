@@ -26,7 +26,11 @@ class StudyAccessibilityTest {
     private val dictation get() = ViewModelProvider(compose.activity)[DictationViewModel::class.java]
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun waitFor(tag: String) = compose.waitUntil(30_000) { exists(tag) }
-    private fun click(tag: String) { compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+    private fun click(tag: String) {
+        val node = compose.onNodeWithTag(tag)
+        if (generateSequence(node.fetchSemanticsNode().parent) { it.parent }.any { it.config.contains(SemanticsActions.ScrollBy) }) node.performScrollTo()
+        node.assertIsDisplayed().performClick()
+    }
     @get:Rule(order = 1) val evidence = object : org.junit.rules.TestWatcher() {
         override fun failed(error: Throwable, description: org.junit.runner.Description) { runCatching { capture("failure-${description.methodName}") } }
         override fun finished(description: org.junit.runner.Description) { device.setOrientationNatural(); device.unfreezeRotation() }

@@ -70,7 +70,6 @@ def execute(args):
             adb.stop()
         if adb.run("no-default-route-after", "shell", "ip", "route", "show", "default"):
             raise ValueError("A network route appeared during the journey")
-        adb.run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output / "screenshots")
         report["passed"] = True
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"
@@ -78,6 +77,9 @@ def execute(args):
         except Exception: pass
         raise
     finally:
+        if report.get("device"):
+            try: adb.run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output / "screenshots")
+            except Exception as error: report["passed"] = False; report["screenshot_error"] = str(error)
         try: adb.run("logcat", "logcat", "-d", "-t", "3000")
         except Exception as error: report["passed"] = False; report["diagnostic_error"] = str(error)
         write_json(args.output / "study-workflow-report.json", report)
