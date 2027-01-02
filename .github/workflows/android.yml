@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      build_talkback_only:
+        description: Build the pinned official-source TalkBack verification tool only; does not validate the application
+        type: boolean
+        default: false
       verify_study_workflows:
         description: Verify P4-07 integrated study journeys and accessibility with retained compatibility gates
         type: boolean
@@ -48,11 +52,54 @@ permissions:
   actions: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ inputs.build_talkback_only && 'talkback-tool' || 'application' }}
   cancel-in-progress: true
 
 jobs:
+  talkback-tool:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_talkback_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: google/talkback
+          ref: 229212fdf5842191d0a93fc95d9ca1423b346866
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build the unmodified official-source phone tool
+        shell: bash
+        run: |
+          mkdir -p verification-tool
+          test "$(git rev-parse HEAD)" = 229212fdf5842191d0a93fc95d9ca1423b346866
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;21.4.7075529'
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          gradle assemblePhoneDebug --no-daemon --max-workers=2 -Dorg.gradle.parallel=false '-Dorg.gradle.jvmargs=-Xms256m -Xmx3g' --console plain 2>&1 | tee verification-tool/build.log
+          git diff --exit-code
+          cp build/outputs/apk/phone/debug/*.apk verification-tool/
+          apk=$(find verification-tool -maxdepth 1 -name '*.apk' -print -quit)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > verification-tool/signature.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > verification-tool/manifest.txt
+          sha256sum "$apk" > verification-tool/SHA256SUMS
+          git rev-parse HEAD > verification-tool/source-commit.txt
+          printf '%s\n' 'Official Google TalkBack source; locally built open-source APK, not a Google Play release.' > verification-tool/IDENTITY.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: talkback-official-source-verification-tool
+          retention-days: 90
+          path: verification-tool/
+
   build:
+    if: inputs.build_talkback_only != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -51,6 +51,15 @@ regression, statistics, dictation, original-APK upgrade, backup compatibility an
 interruption gates remain required; the new matrix does not replace them.
 Automated semantics and accessibility trees are **not TalkBack acceptance**.
 
+When the official store is unavailable on the selected device, dispatch the same
+workflow with `build_talkback_only=true` to build the official Google TalkBack
+source at `229212fdf5842191d0a93fc95d9ca1423b346866` using JDK 17 and Gradle 8.13.
+This separate run builds a verification tool only and does not validate EVO. Its
+90-day artifact records the build log, source, package/version, SHA-256 and signer.
+Identify it explicitly as an official-source open-source build, not a Google
+Play release. Install and observe it separately; building the APK is not a
+successful TalkBack navigation or announcement check.
+
 ## Reproduce and independently verify
 
 Dispatch `.github/workflows/android.yml` on the reviewed branch with
