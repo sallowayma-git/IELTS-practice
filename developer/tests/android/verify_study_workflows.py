@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import xml.etree.ElementTree as ET
 
 from backup_compatibility import STATISTICS_TABLE_CATEGORIES, verify_export
@@ -65,6 +66,18 @@ def stored_theme(directory, theme):
             "Stored appearance differs from study configuration")
 
 
+def effective_display(raw, kind, expected):
+    require(kind in ("size", "density"), "Unexpected display property")
+    value = r"[1-9]\d*x[1-9]\d*" if kind == "size" else r"[1-9]\d*"
+    values = {}
+    for line in raw.decode("ascii").splitlines():
+        match = re.fullmatch(r"(Physical|Override) " + kind + r": (" + value + r")", line.strip())
+        require(match is not None and match[1] not in values, "Malformed or duplicate display " + kind)
+        values[match[1]] = match[2]
+    require("Physical" in values and values.get("Override", values.get("Physical")) == expected,
+            "Wrong actual display " + kind)
+
+
 def reports(root):
     found = {}
     for path in Path(root).rglob("study-workflow-report.json"):
@@ -105,8 +118,8 @@ def verify_profile(path, report, metadata):
     require(hashlib.sha256(raw_command(directory, report, "installed-apk")).hexdigest() == metadata["apk_sha256"], "Wrong installed study APK")
     for name in ("no-default-route-before", "no-default-route-after"):
         require(not raw_command(directory, report, name).strip(), "Study journey acquired network connectivity")
-    require(("Override size: " + size).encode() in raw_command(directory, report, "configured-size"), "Wrong actual screen size")
-    require(("Override density: " + density).encode() in raw_command(directory, report, "configured-density"), "Wrong actual density")
+    effective_display(raw_command(directory, report, "configured-size"), "size", size)
+    effective_display(raw_command(directory, report, "configured-density"), "density", density)
     require(raw_command(directory, report, "configured-font").decode().strip() == font, "Wrong actual font scale")
     count = executed_tests(directory, report)
     states = {stage: database_snapshot(directory / stage) for stage in STAGES}

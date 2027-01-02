@@ -11,7 +11,7 @@ from build_info import sha256
 from run_study_workflow_checks import ACCESSIBILITY, MATRIX, STAGES, execute
 from upgrade_support import TABLE_KEYS
 from verify_study_workflows import (actual_export, candidate, checkpoint_matches,
-                                    executed_tests, journey_statistics, reports, stored_theme)
+                                    effective_display, executed_tests, journey_statistics, reports, stored_theme)
 
 
 class StudyEvidenceTest(unittest.TestCase):
@@ -141,6 +141,22 @@ class StudyEvidenceTest(unittest.TestCase):
         stored_theme(self.root, "dark")
         preferences.write_bytes(preferences.read_bytes() + b"changed")
         with self.assertRaisesRegex(ValueError, "Stored appearance"): stored_theme(self.root, "dark")
+
+    def test_effective_display_accepts_native_or_overridden_target_values(self):
+        for kind, native, override in (("size", "1080x2400", "1200x2000"), ("density", "420", "280")):
+            with self.subTest(kind=kind):
+                effective_display(f"Physical {kind}: {native}\n".encode(), kind, native)
+                effective_display(f"Physical {kind}: {native}\r\nOverride {kind}: {override}\r\n".encode(), kind, override)
+
+    def test_effective_display_rejects_wrong_overrides_missing_or_ambiguous_records(self):
+        for kind, target, other in (("size", "1080x2400", "1200x2000"), ("density", "420", "280")):
+            valid = f"Physical {kind}: {target}\n"
+            for raw in ("", f"Override {kind}: {target}\n", f"Physical {kind}: {other}\n",
+                        valid + f"Override {kind}: {other}\n", valid + valid,
+                        valid + f"Override {kind}: {target}\nOverride {kind}: {target}\n",
+                        valid + "unexpected output\n", f"Physical {kind}: invalid\n"):
+                with self.subTest(kind=kind, raw=raw), self.assertRaises(ValueError):
+                    effective_display(raw.encode(), kind, target)
 
     def test_recomputes_full_forty_question_journey_and_rejects_partial_or_duplicate_results(self):
         data = {category: [] for category in STATISTICS_TABLE_CATEGORIES.values()}
