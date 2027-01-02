@@ -4,11 +4,14 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.widget.TextView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
@@ -72,9 +75,28 @@ class StudyWorkflowTest {
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-practice-set-02")); click("open-practice-set-02")
         waitFor("set-passage-1")
     }
-    private fun questions() { if (exists("pane-questions")) click("pane-questions"); waitFor("question-list") }
+    private fun questions() {
+        if (exists("pane-questions") && reading.state.value.session?.draft?.pane != "questions") click("pane-questions")
+        waitFor("question-list")
+    }
     private fun questionAction(tag: String) { compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag(tag)); click(tag) }
-    private fun passage(index: Int) { click("set-passage-$index"); questions() }
+    private fun passage(index: Int) {
+        click("set-passage-$index")
+        var previous: List<Int>? = null
+        var stableSince = 0L
+        compose.waitUntil(10_000) {
+            val current = compose.runOnUiThread {
+                val view = compose.activity.window.decorView
+                ViewCompat.getRootWindowInsets(view)?.takeUnless { it.isVisible(WindowInsetsCompat.Type.ime()) }
+                    ?.let { listOf(view.width, view.height, it.getInsets(WindowInsetsCompat.Type.ime()).bottom) }
+            }
+            val now = SystemClock.uptimeMillis()
+            if (current == null || current != previous) { previous = current; stableSince = now }
+            // The pane tab moves out of the controls scroller after the IME closes.
+            current != null && now - stableSince >= 350
+        }
+        questions()
+    }
     private fun completeFortyAnswers() {
         for (index in 1..3) {
             passage(index)
