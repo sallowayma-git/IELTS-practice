@@ -203,7 +203,9 @@ class StudyWorkflowTest {
     }
 
     private fun statistics() {
-        click("nav-HISTORY"); click("records-statistics-tab"); waitFor("statistics-total")
+        click("nav-HISTORY"); click("records-statistics-tab"); waitFor("statistics-list")
+        compose.onNodeWithTag("statistics-list").performScrollToNode(hasTestTag("statistics-total"))
+        compose.onNodeWithTag("statistics-total").assertIsDisplayed()
         for ((tag, text) in listOf("reading" to "单篇完成 0 次 · 整套完成 1 次", "review" to "已提交独立复习 1 次",
             "vocabulary" to "当前保留收藏 1 条", "dictation" to "完成 1 轮 · 1 词次")) {
             compose.onNodeWithTag("statistics-list").performScrollToNode(hasTestTag("statistics-$tag"))
