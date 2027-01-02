@@ -97,6 +97,11 @@ private fun MistakeContent(state: MistakeUiState, model: MistakeReviewViewModel,
                 TextButton(onClick = { model.back {} }, enabled = !state.busy, modifier = Modifier.testTag("mistake-back")) { Text("‹ ${if (state.screen == MistakeScreen.DETAIL) "错题列表" else "错题详情"}") }
                 Text(original.asset.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 if (!detail.sourceAvailable) Text("原阅读历史已删除，独立错题快照仍保留。", Modifier.testTag("mistake-source-deleted"))
+                state.result?.let { result ->
+                    Text("第 ${result.sequence} 次重练：${scoreLabel(result.score.correct)} / ${scoreLabel(result.score.total)} · ${if (result.allCorrect) "已答对" else "待复习"}",
+                        Modifier.testTag("mistake-result").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+                    Text("${dateLabel(result.submittedAt)} · ${durationLabel(result.draft.practice.durationMs)}")
+                }
                 if (retry) {
                     // A live region containing the clock interrupts screen-reader navigation every second.
                     Text("重练用时 ${durationLabel(state.elapsedMs)}", Modifier.testTag("mistake-elapsed"))
@@ -129,11 +134,6 @@ private fun MistakeContent(state: MistakeUiState, model: MistakeReviewViewModel,
                         if (group.sharedSelection) item { SharedChoiceCard(group, draft, state.busy, model) }
                         else items(group.questions, key = { it.id }) { QuestionCard(group, it, draft, state.busy, model, viewport) }
                     } else {
-                        state.result?.let { result -> item {
-                            Text("第 ${result.sequence} 次重练：${scoreLabel(result.score.correct)} / ${scoreLabel(result.score.total)} · ${if (result.allCorrect) "已答对" else "待复习"}",
-                                Modifier.testTag("mistake-result").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
-                            Text("${dateLabel(result.submittedAt)} · ${durationLabel(result.draft.practice.durationMs)}")
-                        } }
                         items(group.questions, key = { it.id }) { question ->
                             val prior = original.score.comparisons.single { it.questionId == question.id }
                             val comparison = state.result?.score?.comparisons?.single { it.questionId == question.id }
