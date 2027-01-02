@@ -197,7 +197,10 @@ class StudyWorkflowTest {
         click("dictation-mode-10"); click("dictation-start"); waitFor("dictation-input")
         compose.onAllNodesWithText("example", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("dictation-input").performTextReplacement("saved before restart")
-        click("dictation-pause"); capture("dictation-interrupted"); click("dictation-back"); waitFor("dictation-new")
+        click("dictation-pause"); capture("dictation-interrupted")
+        // The large-font input can scroll the lazy header out of composition.
+        compose.onNodeWithTag("dictation-list").performScrollToNode(hasTestTag("dictation-back"))
+        click("dictation-back"); waitFor("dictation-new")
         click("nav-SETTINGS"); waitFor("settings-list")
         checkpoint("dictation")
         assertEquals(original, snapshot().setAttempts.single())
@@ -221,7 +224,7 @@ class StudyWorkflowTest {
         var context: VocabularyContextSnapshot? = null
         target.check { view, _ -> val text = view as TextView; context = VocabularyContextSnapshot.capture(asset, index, text.selectionStart, text.selectionEnd) }
         if (!device.wait(Until.hasObject(By.text("查词")), 5_000)) device.findObject(By.desc("More options"))?.click()
-        clickStableSelectionAction("查词"); waitFor("dictionary-query")
+        clickStableSelectionAction("查词") { exists("dictionary-query") }; waitFor("dictionary-query")
         return requireNotNull(context)
     }
 
