@@ -141,7 +141,7 @@ class StudyWorkflowTest {
         click("review-history"); waitFor("nav-MISTAKES"); click("nav-MISTAKES"); waitFor("mistake-list")
         val row = runBlocking { app.mistakes.mistakes.first().single { it.entry.assetId == "p2-high-235" && it.entry.unitId == "q1" } }
         val title = row.entry.original(row.source).asset.title + " · Q14"
-        val matcher = hasTestTag("mistake-item") and hasAnyDescendant(hasText(title))
+        val matcher = hasTestTag("mistake-item") and hasText(title)
         compose.onNodeWithTag("mistake-list").performScrollToNode(matcher); compose.onNode(matcher).performClick()
         waitFor("mistake-retry"); click("mistake-retry"); waitFor("mistake-submit")
         if (exists("mistake-pane-questions")) click("mistake-pane-questions")

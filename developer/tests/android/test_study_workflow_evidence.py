@@ -11,7 +11,7 @@ from build_info import sha256
 from run_study_workflow_checks import ACCESSIBILITY, MATRIX, STAGES, execute
 from upgrade_support import TABLE_KEYS
 from verify_study_workflows import (actual_export, candidate, checkpoint_matches,
-                                    executed_tests, journey_statistics, reports)
+                                    executed_tests, journey_statistics, reports, stored_theme)
 
 
 class StudyEvidenceTest(unittest.TestCase):
@@ -130,6 +130,17 @@ class StudyEvidenceTest(unittest.TestCase):
         self.assertEqual(self.root / "export.zip", actual_export(self.root, report))
         (self.root / "export.zip").write_bytes(original + b"changed")
         with self.assertRaisesRegex(ValueError, "Changed actual export"): actual_export(self.root, report)
+
+    def test_appearance_must_match_the_actual_persisted_preference(self):
+        preferences = self.root / "files/datastore/display.preferences_pb"
+        preferences.parent.mkdir(parents=True)
+        preferences.write_bytes(bytes.fromhex("0a100a057468656d6512072a056c69676874"))
+        stored_theme(self.root, "light")
+        with self.assertRaisesRegex(ValueError, "Stored appearance"): stored_theme(self.root, "dark")
+        preferences.write_bytes(bytes.fromhex("0a0f0a057468656d6512062a046461726b"))
+        stored_theme(self.root, "dark")
+        preferences.write_bytes(preferences.read_bytes() + b"changed")
+        with self.assertRaisesRegex(ValueError, "Stored appearance"): stored_theme(self.root, "dark")
 
     def test_recomputes_full_forty_question_journey_and_rejects_partial_or_duplicate_results(self):
         data = {category: [] for category in STATISTICS_TABLE_CATEGORIES.values()}

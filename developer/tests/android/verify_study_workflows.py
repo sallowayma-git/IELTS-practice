@@ -54,6 +54,17 @@ def actual_export(directory, report):
     return path
 
 
+def stored_theme(directory, theme):
+    # DisplayPreferences stores exactly one string entry in the DataStore
+    # Preferences protobuf: preferences["theme"].string = light or dark.
+    require(theme in ("light", "dark"), "Unexpected study theme")
+    value = b"\x2a" + bytes([len(theme)]) + theme.encode("ascii")
+    entry = b"\x0a\x05theme\x12" + bytes([len(value)]) + value
+    expected = b"\x0a" + bytes([len(entry)]) + entry
+    require((directory / "files/datastore/display.preferences_pb").read_bytes() == expected,
+            "Stored appearance differs from study configuration")
+
+
 def reports(root):
     found = {}
     for path in Path(root).rglob("study-workflow-report.json"):
@@ -99,6 +110,7 @@ def verify_profile(path, report, metadata):
     require(raw_command(directory, report, "configured-font").decode().strip() == font, "Wrong actual font scale")
     count = executed_tests(directory, report)
     states = {stage: database_snapshot(directory / stage) for stage in STAGES}
+    for stage in STAGES: stored_theme(directory / stage, theme)
     snapshot_digests([directory])
     first, second, completed, restarted = [states[stage] for stage in STAGES]
     first_data, second_data, complete_data = [categories(value) for value in (first, second, completed)]
