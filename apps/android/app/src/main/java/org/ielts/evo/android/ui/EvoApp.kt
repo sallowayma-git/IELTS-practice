@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -96,7 +97,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: Backu
                     !vocabularyState.lookupOpen && vocabularyState.detail == null && vocabularyState.editor == null) {
                     Card(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(vocabularyState.timingError, color = MaterialTheme.colorScheme.error)
+                            Text(vocabularyState.timingError, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             TextButton(onClick = { vocabulary?.retryTiming() }) { Text("重试保存浏览时长") }
                         }
                     }

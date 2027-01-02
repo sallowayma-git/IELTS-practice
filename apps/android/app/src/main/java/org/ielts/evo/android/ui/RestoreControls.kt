@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ielts.evo.android.domain.BackupCounts
@@ -32,7 +33,7 @@ fun RestoreControls(model: RestoreViewModel, exportBusy: Boolean) {
         }
         if (state.phase in setOf(RestorePhase.INITIALIZING, RestorePhase.READING, RestorePhase.RESTORING))
             LinearProgressIndicator(Modifier.fillMaxWidth().testTag("restore-progress"))
-        state.message?.let { Text(it, modifier = Modifier.testTag("restore-status"),
+        state.message?.let { Text(it, modifier = Modifier.testTag("restore-status").semantics { liveRegion = LiveRegionMode.Polite },
             color = if (state.phase == RestorePhase.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         state.preview?.let { preview ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("restore-preview")) {

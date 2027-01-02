@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -91,10 +93,10 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
                 Column(Modifier.onSizeChanged { naturalControlsHeight = with(density) { it.height.toDp() } }) {
                     Surface(color = MaterialTheme.colorScheme.surface) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton(onClick = { model.navigate(Screen.LIBRARY) }, enabled = !state.busy, modifier = Modifier.testTag("leave-practice")) { Text("‹ 题库") }
                                 Text(durationLabel(state.elapsedMs), style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.semantics { contentDescription = "练习用时 ${durationLabel(state.elapsedMs)}" })
+                                    modifier = Modifier.testTag("practice-elapsed").semantics { contentDescription = "练习用时 ${durationLabel(state.elapsedMs)}" })
                                 TextButton(onClick = model::togglePause, enabled = !state.busy, modifier = Modifier.testTag("pause")) {
                                     Text(if (draft.manuallyPaused) "继续计时" else "暂停计时")
                                 }
@@ -125,7 +127,7 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
                             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             state.saveError?.let {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    Text(it, Modifier.weight(1f).testTag("practice-save-error").semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                     TextButton(onClick = model::retrySave, enabled = !state.busy) { Text("重试保存") }
                                 }
                             }

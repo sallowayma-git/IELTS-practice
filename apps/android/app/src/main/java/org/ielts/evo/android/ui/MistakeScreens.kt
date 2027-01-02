@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,7 +44,7 @@ fun MistakeScreenContent(state: MistakeUiState, model: MistakeReviewViewModel, a
 private fun MistakeList(state: MistakeUiState, model: MistakeReviewViewModel) {
     val rows = state.items.filter { when (state.filter) { "pending" -> it.latest?.allCorrect != true; "correct" -> it.latest?.allCorrect == true; else -> true } }
     LazyColumn(Modifier.fillMaxSize().testTag("mistake-list"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text("错题复习", style = MaterialTheme.typography.headlineMedium) }
+        item { Text("错题复习", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }) }
         item { Text("按原作答分别保存。删除阅读历史后，仍可在这里继续复习。") }
         item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("pending" to "待复习", "correct" to "已答对", "all" to "全部").forEach { (key, title) ->
@@ -94,16 +95,26 @@ private fun MistakeContent(state: MistakeUiState, model: MistakeReviewViewModel,
             Column(Modifier.fillMaxWidth().heightIn(max = controlsMax).verticalScroll(rememberScrollState())
                 .onSizeChanged { controlsHeight = with(density) { it.height.toDp() } }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 TextButton(onClick = { model.back {} }, enabled = !state.busy, modifier = Modifier.testTag("mistake-back")) { Text("‹ ${if (state.screen == MistakeScreen.DETAIL) "错题列表" else "错题详情"}") }
-                Text(original.asset.title, style = MaterialTheme.typography.titleMedium)
+                Text(original.asset.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 if (!detail.sourceAvailable) Text("原阅读历史已删除，独立错题快照仍保留。", Modifier.testTag("mistake-source-deleted"))
+                state.result?.let { result ->
+                    Text("第 ${result.sequence} 次重练：${scoreLabel(result.score.correct)} / ${scoreLabel(result.score.total)} · ${if (result.allCorrect) "已答对" else "待复习"}",
+                        Modifier.testTag("mistake-result").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+                    Text("${dateLabel(result.submittedAt)} · ${durationLabel(result.draft.practice.durationMs)}")
+                }
                 if (retry) {
-                    Text("重练用时 ${durationLabel(state.elapsedMs)} · ${if (state.saveError != null) "保存失败" else if (state.savedRevision >= (draft?.revision ?: 0)) "已保存" else "保存中…"}",
-                        Modifier.testTag("mistake-save-state").semantics { liveRegion = LiveRegionMode.Polite })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // A live region containing the clock interrupts screen-reader navigation every second.
+                    Text("重练用时 ${durationLabel(state.elapsedMs)}", Modifier.testTag("mistake-elapsed"))
+                    Text(if (state.saveError != null) "保存失败" else if (state.savedRevision >= (draft?.revision ?: 0)) "已保存" else "保存中…",
+                        Modifier.testTag("mistake-save-state"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = model::pause, enabled = !state.busy, modifier = Modifier.testTag("mistake-pause")) { Text(if (draft?.manuallyPaused == true) "继续计时" else "暂停计时") }
                         Button(onClick = model::requestSubmit, enabled = !state.busy, modifier = Modifier.testTag("mistake-submit")) { Text("提交重练") }
                     }
-                    state.saveError?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = model::retrySave, enabled = !state.busy) { Text("重试保存") } }
+                    state.saveError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("mistake-save-error").semantics { liveRegion = LiveRegionMode.Polite })
+                        TextButton(onClick = model::retrySave, enabled = !state.busy) { Text("重试保存") }
+                    }
                 } else {
                     Button(onClick = { model.beginRetry() }, enabled = !state.busy, modifier = Modifier.testTag("mistake-retry")) { Text(if (detail.draft != null) "继续重练" else "开始重练") }
                 }
@@ -123,11 +134,6 @@ private fun MistakeContent(state: MistakeUiState, model: MistakeReviewViewModel,
                         if (group.sharedSelection) item { SharedChoiceCard(group, draft, state.busy, model) }
                         else items(group.questions, key = { it.id }) { QuestionCard(group, it, draft, state.busy, model, viewport) }
                     } else {
-                        state.result?.let { result -> item {
-                            Text("第 ${result.sequence} 次重练：${scoreLabel(result.score.correct)} / ${scoreLabel(result.score.total)} · ${if (result.allCorrect) "已答对" else "待复习"}",
-                                Modifier.testTag("mistake-result").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
-                            Text("${dateLabel(result.submittedAt)} · ${durationLabel(result.draft.practice.durationMs)}")
-                        } }
                         items(group.questions, key = { it.id }) { question ->
                             val prior = original.score.comparisons.single { it.questionId == question.id }
                             val comparison = state.result?.score?.comparisons?.single { it.questionId == question.id }
