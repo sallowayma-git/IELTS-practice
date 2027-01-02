@@ -585,21 +585,24 @@ jobs:
         with:
           cmdline-tools-version: '17093898'
       - run: sdkmanager 'build-tools;37.0.0'
-      - uses: actions/download-artifact@v4
-        with:
-          name: android-build
-          path: build-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-study-workflow-*
-          path: study-artifacts
+      - name: Download the newest study evidence by creation time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python developer/tests/android/download_ci_evidence.py
+          --repository "${{ github.repository }}" --run "${{ github.run_id }}" --source "${{ github.sha }}"
+          --single android-build build-artifacts
+          --group 'android-study-workflow-[0-9]*' study-artifacts
+          --report study-artifact-selection.json
       - name: Independently verify study workflow evidence
         run: python developer/tests/android/verify_study_workflows.py --build-root build-artifacts --device-reports study-artifacts --expected-source "${{ github.sha }}" --output study-verification.json
       - uses: actions/upload-artifact@v4
         with:
           name: android-study-workflow-verification
           retention-days: 90
-          path: study-verification.json
+          path: |
+            study-verification.json
+            study-artifact-selection.json
 
   dictation-evidence:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_dictation
@@ -729,34 +732,20 @@ jobs:
         with:
           cmdline-tools-version: '17093898'
       - run: sdkmanager 'build-tools;37.0.0'
-      - uses: actions/download-artifact@v4
-        with:
-          name: android-build
-          path: build-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-device-*
-          path: device-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-dictation-device-*
-          path: dictation-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-statistics-device-*
-          path: statistics-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-learning-data-device-*
-          path: learning-data-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-upgrade-*
-          path: upgrade-artifacts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-backup-compatibility-*
-          path: compatibility-artifacts
+      - name: Download the newest compatibility evidence by creation time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python developer/tests/android/download_ci_evidence.py
+          --repository "${{ github.repository }}" --run "${{ github.run_id }}" --source "${{ github.sha }}"
+          --single android-build build-artifacts
+          --group 'android-device-*' device-artifacts
+          --group 'android-dictation-device-*' dictation-artifacts
+          --group 'android-statistics-device-*' statistics-artifacts
+          --group 'android-learning-data-device-*' learning-data-artifacts
+          --group 'android-upgrade-*' upgrade-artifacts
+          --group 'android-backup-compatibility-*' compatibility-artifacts
+          --report learning-data-kit/artifact-selection.json
       - name: Independently recompute compatibility from raw evidence
         run: python developer/tests/android/verify_learning_data.py --build-root build-artifacts --device-reports device-artifacts --dictation-reports dictation-artifacts --statistics-reports statistics-artifacts --learning-data-reports learning-data-artifacts --upgrade-reports upgrade-artifacts --compatibility-reports compatibility-artifacts --expected-source "${{ github.sha }}" --output learning-data-kit/verification.json
       - name: Package exact tested binaries and the complete evidence index
